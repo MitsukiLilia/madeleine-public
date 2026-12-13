@@ -8,6 +8,7 @@ import { initDirectOpen } from './direct-open.js';
 import { initNoAutoKeyboard } from './no-auto-keyboard.js';
 import { initSteadyEdit } from './steady-edit.js';
 import { initSteadyJump } from './steady-jump.js';
+import { initLightChat } from './light-chat.js';
 
 const LOG = '[Madeleine]';
 const KEY = 'madeleine';
@@ -19,8 +20,13 @@ export const TEXT = {
         chats: '存档保护与打开',
         presets: '配置与预设',
         mobile: '输入、编辑与跳转',
+        ui: '界面与流畅度',
     },
     switches: {
+        welcomeWall: {
+            label: '欢迎页按角色找聊天',
+            hint: '在欢迎页加「按角色｜群聊｜最近」页签，按角色找回任意一份旧聊天。和当前主题的欢迎页不搭时可以关掉。',
+        },
         profileNoPreset: {
             label: '切换连接配置时不换预设',
             hint: '换连接配置时只切接口和模型，保留当前预设；新建或更新配置时也不绑定预设。',
@@ -49,6 +55,10 @@ export const TEXT = {
             label: '跳转楼层后停在目标楼',
             hint: '用 /chat-jump 跳转时，滑到半路被打断的话，把画面补到目标楼。',
         },
+        lightChat: {
+            label: '长聊天与切换美化提速',
+            hint: '远离屏幕的楼层暂缓画面排版，滑到附近前自动恢复；楼层与上下文完整保留，长聊天滑动和打字也更轻快。',
+        },
     },
     directOpening: '正在打开…',
     directMissing: '没有找到这份聊天，可能已改名或删除',
@@ -67,16 +77,18 @@ export const TEXT = {
     guardBlockedReason: 'Madeleine 暂停了这份聊天的保存：它刚才没有读出来，现在保存会把原记录覆盖掉。',
 };
 
-/** 设置栏的三组，单层全部展开；每组上面一行小标题 */
+/** 设置栏的四组，单层全部展开；每组上面一行小标题 */
 const GROUPS = [
-    { id: 'chats', keys: ['chatGuard', 'directOpen'] },
+    { id: 'chats', keys: ['welcomeWall', 'chatGuard', 'directOpen'] },
     { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast'] },
     { id: 'mobile', keys: ['noAutoKeyboard', 'steadyEdit', 'steadyJump'] },
+    { id: 'ui', keys: ['lightChat'] },
 ];
 
 const SWITCH_KEYS = GROUPS.flatMap(g => g.keys);
 
 const DEFAULTS = {
+    welcomeWall: true,
     chatGuard: true,
     directOpen: true,
     profileNoPreset: false,
@@ -84,6 +96,7 @@ const DEFAULTS = {
     noAutoKeyboard: true,
     steadyEdit: true,
     steadyJump: true,
+    lightChat: true,
 };
 
 const ctx = () => SillyTavern.getContext();
@@ -195,10 +208,14 @@ function mountPanel() {
 
 /**
  * index.js 只调这一个。
+ * @param {Record<string, (on: boolean) => void>} [external] index.js 自己管的开关（目前只有 welcomeWall）被拨动时的回调
  * @returns {{ directOpen: object|null }} 交还给 index.js 用的东西：「直接打开」的入口（没起来就是 null）
  */
-export function initExtras() {
+export function initExtras(external = {}) {
     const handles = { directOpen: null };
+    for (const [key, fn] of Object.entries(external || {})) {
+        if (typeof fn === 'function') toggleHandlers[key] = fn;
+    }
     try {
         getSettings();
     } catch (error) {
@@ -213,6 +230,7 @@ export function initExtras() {
         ['noAutoKeyboard', initNoAutoKeyboard],
         ['steadyEdit', initSteadyEdit],
         ['steadyJump', initSteadyJump],
+        ['lightChat', initLightChat],
     ];
     for (const [key, init] of features) {
         try {

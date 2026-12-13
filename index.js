@@ -485,7 +485,17 @@ function findPanel() {
     return document.querySelector('#chat > .welcomePanel') || document.querySelector('#chat .welcomePanel');
 }
 
+/** 「欢迎页按角色找聊天」开着没有（设置栏的 welcomeWall；没存过就是开） */
+function wallEnabled() {
+    try {
+        return ctx().extensionSettings?.madeleine?.welcomeWall !== false;
+    } catch {
+        return true;
+    }
+}
+
 function tryMount() {
+    if (!wallEnabled()) return;
     const panel = findPanel();
     if (!panel) return;
     if (panel === state.panel && state.root && panel.contains(state.root)) return;
@@ -557,6 +567,7 @@ function unmount() {
 }
 
 function startObserver() {
+    if (!wallEnabled()) return;
     const chat = document.getElementById('chat');
     if (!chat) return;
     if (!state.observer) {
@@ -576,6 +587,26 @@ function startObserver() {
 
 function stopObserver() {
     state.observer?.disconnect();
+}
+
+/** 统一的「撤掉」入口：页签、角色墙、存档面板、观察器、后台统计和缓存全部收走，欢迎页回到酒馆原样 */
+function teardownWall() {
+    unmount();          // 含关掉存档面板（并退掉它压进浏览器历史的那一层）、摘掉原生面板上的类名、作废进行中的统计
+    stopObserver();
+    state.observer = null;
+    invalidateAll();
+    state.lastActive = null;
+    state.query = '';
+}
+
+/** 设置栏拨动 welcomeWall 时调 */
+function onWallToggle(on) {
+    if (!on) {
+        teardownWall();
+        return;
+    }
+    const id = ctx().getCurrentChatId();
+    if (id === undefined || id === null) startObserver();
 }
 
 function renderTabs() {
@@ -1107,6 +1138,7 @@ async function startNewChat(info) {
 // ---------- 事件 ----------
 
 function onChatChanged(chatId) {
+    if (!wallEnabled()) return;
     const now = currentEntity();
     invalidateEntity(state.lastActive);
     invalidateEntity(now);
@@ -1132,7 +1164,8 @@ function refreshIfMounted({ tabs = false } = {}) {
 
 function bindEvents() {
     const { eventSource, eventTypes } = ctx();
-    const on = (name, fn) => { if (name) eventSource.on(name, fn); };
+    // 这些监听只为欢迎页的角色墙服务：开关关着时第一行就返回
+    const on = (name, fn) => { if (name) eventSource.on(name, (...args) => { if (!wallEnabled()) return; return fn(...args); }); };
     on(eventTypes.APP_READY, () => {
         const id = ctx().getCurrentChatId();
         if (id === undefined || id === null) startObserver();
@@ -1181,11 +1214,11 @@ async function init() {
         console.warn(LOG, 'group-chats.js namespace unavailable', error);
     }
     bindEvents();
-    import('./src/settings.js').then((m) => { extras = m.initExtras() || null; }).catch(error => console.warn(LOG, 'extras unavailable', error)); // 设置栏和各项小功能
+    import('./src/settings.js').then((m) => { extras = m.initExtras({ welcomeWall: onWallToggle }) || null; }).catch(error => console.warn(LOG, 'extras unavailable', error)); // 设置栏和各项小功能
     // 扩展可能在 APP_READY 之后才加载完：此刻已经在欢迎页就直接挂
     const id = ctx().getCurrentChatId();
     if (id === undefined || id === null) startObserver();
-    console.log(LOG, 'v0.4.0 loaded');
+    console.log(LOG, 'v0.5.0 loaded');
 }
 
 void init();

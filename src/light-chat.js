@@ -1,0 +1,506 @@
+// Madeleine · 第九项：长聊天与切换美化提速。
+// 离屏幕远的楼层进入「休息」：一个类名加一条样式规则（content-visibility: auto 加按楼实测的占位高度），
+// 浏览器就不再为它们的内部做样式计算和排版；滑到附近之前提前「醒来」。
+// 楼层节点、文字、酒馆内存里的聊天都原样留着，只是画面这一层暂缓。
+//
+// 画面稳定靠三件事：
+//   1. 占位高度是这一楼进入休息前一刻量的，每次进入休息都重新量。
+//   2. 楼层醒来的那一下，先记下屏幕最上面那一楼的位置，醒来后再量一次，差多少就把聊天区滚动位置补多少
+//      （原本贴着底就继续贴着底）。这一步和醒来发生在同一帧里，画出来之前就补完了。
+//   3. 切换美化、改字号、聊天区变宽变窄之后，休息中楼层的占位高度会过期。这时什么都不主动做：
+//      楼层进入缓冲区醒来时照常量真实高度、照常补位，下次休息时写入新的高度。
+//      代价是没滑到过的区域总高度不准（滚动条长度会随着滑动慢慢修正）。
+//
+// 不替换、不包裹任何官方函数；只观察 #chat 的直接子节点增删，不观察子树。
+// 关掉开关时：断开所有观察器和监听，摘掉全部类名和自定义属性。
+
+const REST_CLASS = 'madeleine-rest';
+const HEIGHT_VAR = '--madeleine-rest-h';
+const KEEP_TAIL = 3;            // 最后这么多楼永不休息（含正在流式生成的那一楼）
+const REST_BUDGET_MS = 4;       // 一批「进入休息」里量高度最多花这么久
+const REST_BATCH_MAX = 40;
+const SHIFT_MIN = 0.5;          // 位置差不到半像素不补
+
+/** 给测试看的计数（只增不减，关掉开关不清零） */
+export const lightChatStats = { io: 0, rests: 0, wakes: 0, shifts: 0, mutations: 0, fixedChecks: 0, fixedMs: 0 };
+
+/**
+ * @param {object} api settings.js 交过来的小接口
+ * @returns {(on: boolean) => void}
+ */
+export function initLightChat(api) {
+    const { LOG } = api;
+    const stats = lightChatStats;
+
+    /** 运行中的一套东西；关着时是 null */
+    let run = null;
+
+    const supported = () => typeof IntersectionObserver === 'function'
+        && typeof MutationObserver === 'function'
+        && typeof CSS !== 'undefined' && CSS.supports?.('content-visibility', 'auto') === true
+        && CSS.supports?.('contain-intrinsic-height', '1px') === true;
+
+    const now = () => performance.now();
+
+    function guard(name, fn) {
+        return (...args) => {
+            try {
+                return fn(...args);
+            } catch (error) {
+                console.warn(LOG, `light chat: ${name} failed`, error);
+            }
+        };
+    }
+
+    // ---------- 楼层的状态 ----------
+
+    const isFloor = (node) => node instanceof HTMLElement && node.classList.contains('mes');
+
+    function register(el) {
+        const r = run;
+        if (!r || r.floors.has(el)) return;
+        r.floors.set(el, { near: null, fixed: null });
+        r.io.observe(el);
+    }
+
+    function unregister(el) {
+        const r = run;
+        if (!r) return;
+        r.io.unobserve(el);
+        r.floors.delete(el);
+        r.pending.delete(el);
+        if (r.resting.delete(el)) strip(el);
+    }
+
+    /** 摘掉休息态，不留类名和内联样式 */
+    function strip(el) {
+        el.classList.remove(REST_CLASS);
+        el.style.removeProperty(HEIGHT_VAR);
+        if (el.getAttribute('style') === '') el.removeAttribute('style');
+        if (el.getAttribute('class') === '') el.removeAttribute('class');
+    }
+
+    /** 最后几楼 */
+    function tailOf(chat) {
+        const tail = [];
+        for (let node = chat.lastElementChild; node && tail.length < KEEP_TAIL; node = node.previousElementSibling) {
+            if (isFloor(node)) tail.push(node);
+        }
+        return tail;
+    }
+
+    function mediaPlaying(el) {
+        for (const media of el.querySelectorAll('audio, video')) {
+            if (media instanceof HTMLMediaElement && !media.paused && !media.ended) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 这一楼里有没有固定定位的元素（一旦休息，固定层会被关进这一楼自己的盒子里裁掉）。
+     * 只在要进入休息前查，查过的记住；这一楼里的元素个数变了、或美化换过了才重查。
+     */
+    function hasFixed(el, state) {
+        const r = run;
+        const all = el.getElementsByTagName('*');
+        const count = all.length;
+        if (state.fixed && state.fixed.count === count && state.fixed.epoch === r.epoch) return state.fixed.value;
+        const started = now();
+        let value = false;
+        for (const pseudo of ['::before', '::after']) {
+            if (getComputedStyle(el, pseudo).position === 'fixed') value = true;
+        }
+        for (let i = 0; i < count && !value; i++) {
+            if (getComputedStyle(all[i]).position === 'fixed') value = true;
+        }
+        state.fixed = { count, epoch: r.epoch, value };
+        stats.fixedChecks++;
+        stats.fixedMs += now() - started;
+        return value;
+    }
+
+    /** 永不休息的楼（只读，不写） */
+    function exempt(el, state, tail) {
+        if (el.getAttribute('mesid') === '0') return true;             // 开场白：常带全屏背景层、悬浮挂件、共用样式
+        if (tail.includes(el)) return true;                            // 最后几楼，含正在流式生成的那一楼
+        if (el.classList.contains('selected')) return true;            // 官方删除模式的选中态
+        if (el.querySelector('.edit_textarea, .reasoning_edit_textarea')) return true; // 正在编辑
+        if (el.contains(document.activeElement)) return true;          // 里面有焦点（别的编辑框、输入框、按钮）
+        if (mediaPlaying(el)) return true;
+        if (hasFixed(el, state)) return true;
+        return false;
+    }
+
+    /** 这一楼内容盒的高度（占位高度要的就是它）；没画出来返回 0 */
+    function contentHeight(el) {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none') return 0;
+        let h = parseFloat(cs.height);
+        if (!(h > 0)) return 0;
+        if (cs.boxSizing === 'border-box') {
+            h -= (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+                + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+        }
+        return h > 0 ? h : 0;
+    }
+
+    // ---------- 稳住画面 ----------
+
+    /**
+     * 记下此刻的参照：贴着底就记「贴底」，否则记屏幕最上面那一楼的顶边位置。
+     * @param {Iterable<HTMLElement>} [extra] 正要醒来的楼（大幅跳转后屏幕上可能全是它们）
+     */
+    function snapshot(extra) {
+        const r = run;
+        const chat = r.chat;
+        if (chat.scrollTop >= chat.scrollHeight - chat.clientHeight - 2) return { bottom: true };
+        const chatTop = chat.getBoundingClientRect().top;
+        let anchor = null;
+        let anchorTop = Infinity;
+        const consider = (el) => {
+            const rect = el.getBoundingClientRect();
+            if (rect.height === 0 || rect.bottom <= chatTop + 1) return;
+            if (rect.top < anchorTop) { anchor = el; anchorTop = rect.top; }
+        };
+        for (const [el, state] of r.floors) if (state.near) consider(el);
+        if (extra) for (const el of extra) consider(el);
+        return anchor ? { bottom: false, anchor, offset: anchorTop - chatTop } : null;
+    }
+
+    /** 高度变过之后量一下：参照被顶走了多少（贴底的情况返回离底多远）。只读 */
+    function drift(snap) {
+        const r = run;
+        if (!snap || !r) return 0;
+        const chat = r.chat;
+        if (snap.bottom) return Math.max(0, chat.scrollHeight - chat.clientHeight - chat.scrollTop);
+        if (!snap.anchor.isConnected) return 0;
+        return snap.anchor.getBoundingClientRect().top - chat.getBoundingClientRect().top - snap.offset;
+    }
+
+    /**
+     * 把滚动位置补上 delta。滚动位置只能落在整像素上：没补上的零头记着，下次一起补，免得一批批攒成看得见的偏移。
+     */
+    function shift(delta, plain = false) {
+        const r = run;
+        const chat = r.chat;
+        if (plain) r.carry = 0;
+        const want = delta + r.carry;
+        if (Math.abs(want) > SHIFT_MIN) {
+            const before = chat.scrollTop;
+            chat.scrollTop = before + want;
+            r.carry = Math.max(-1, Math.min(1, want - (chat.scrollTop - before)));
+            stats.shifts++;
+        } else {
+            r.carry = want;
+        }
+    }
+
+    /** 高度变过之后，立刻把参照放回原处 */
+    function settle(snap) {
+        const r = run;
+        if (!snap || !r) return;
+        shift(drift(snap));
+    }
+
+    /** 浏览器自己的滚动锚定在聊天区上管不管用 */
+    function nativeAnchoring() {
+        const r = run;
+        try {
+            return CSS.supports('overflow-anchor', 'auto') && getComputedStyle(r.chat).overflowAnchor !== 'none' && r.chat.scrollTop > 0;
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * 楼层醒来之后的补位。
+     * 浏览器自己有滚动锚定时先让它来：它在下一次排版时调整滚动位置，而且不会打断正在进行的平滑滚动（官方的跳转楼层就是平滑滚动）。
+     * 我们在同一帧排版之后、画出来之前复查一次：滚动位置没被动过，就说明浏览器没管，这时自己补。
+     * 浏览器没有滚动锚定（或聊天区关掉了它）时，当场自己补。
+     */
+    function settleAfterWake(snap, first) {
+        const r = run;
+        if (!snap || !r) return;
+        const delta = drift(snap);
+        if (!r.verifier || !nativeAnchoring()) { shift(delta); return; }
+        if (Math.abs(delta) <= SHIFT_MIN && !r.owed) return; // 不到半像素：浏览器自己会管，零头不用我们记
+        if (r.owed) r.owed.delta += delta;
+        else r.owed = { top: r.chat.scrollTop, delta };
+        r.verifier.observe(first); // 新观察的元素在下一帧排版之后必定通知一次
+    }
+
+    function verifyAfterLayout() {
+        const r = run;
+        if (!r) return;
+        r.verifier.disconnect();
+        const owed = r.owed;
+        r.owed = null;
+        if (!owed) return;
+        if (Math.abs(r.chat.scrollTop - owed.top) < SHIFT_MIN) shift(owed.delta, true); // 没人动过滚动位置：浏览器没管，自己补
+    }
+
+    /**
+     * 刚醒来的楼，样式是从「休息前」直接跳到「现在」的：带过渡效果（transition）的属性会从旧值慢慢走到新值，
+     * 这时量到的高度是半路上的。先让浏览器把样式算出来，再把这些楼里正在走的过渡直接走完，之后量到的才是最终高度。
+     * 只动过渡（CSSTransition），不动循环动画。
+     */
+    function finishTransitions(list) {
+        const r = run;
+        void r.chat.scrollHeight; // 读：让浏览器把刚醒来的楼排出来（过渡在这一刻开始）
+        if (typeof CSSTransition !== 'function') return;
+        for (const el of list) {
+            let running;
+            try {
+                running = el.getAnimations({ subtree: true });
+            } catch {
+                return;
+            }
+            for (const animation of running) {
+                if (animation instanceof CSSTransition) {
+                    try { animation.finish(); } catch { /* 走不完的就随它 */ }
+                }
+            }
+        }
+    }
+
+    /** 让一批楼醒来，并在同一刻把画面补回去 */
+    function wake(list) {
+        const r = run;
+        const targets = list.filter(el => r.resting.has(el));
+        if (!targets.length) return;
+        const snap = snapshot(targets);                     // 读
+        for (const el of targets) {                         // 写
+            r.resting.delete(el);
+            strip(el);
+            stats.wakes++;
+        }
+        finishTransitions(targets);                         // 读（排版）＋ 把过渡走完
+        settleAfterWake(snap, targets[0]);                  // 再读一次；补位交给浏览器的滚动锚定，或自己补
+    }
+
+    // ---------- 进入休息 ----------
+
+    function scheduleRest() {
+        const r = run;
+        if (!r || r.restTimer) return;
+        r.restTimer = idle(guard('rest', processRest), 300);
+    }
+
+    function processRest() {
+        const r = run;
+        if (!r) return;
+        r.restTimer = 0;
+        const started = now();
+        const tail = tailOf(r.chat);
+        const batch = [];
+        // 先读：谁能休息、现在多高
+        for (const el of r.pending) {
+            r.pending.delete(el);
+            const state = r.floors.get(el);
+            if (!state || state.near !== false || r.resting.has(el) || el.parentElement !== r.chat) continue;
+            if (exempt(el, state, tail)) continue;
+            const h = contentHeight(el);
+            if (!h) continue;
+            batch.push([el, state, h]);
+            if (batch.length >= REST_BATCH_MAX || now() - started > REST_BUDGET_MS) break;
+        }
+        // 再写
+        for (const [el, state, h] of batch) {
+            el.style.setProperty(HEIGHT_VAR, `${h}px`);
+            el.classList.add(REST_CLASS);
+            r.resting.add(el);
+            stats.rests++;
+        }
+        if (r.pending.size) scheduleRest();
+    }
+
+    /** 把所有「离得远、还醒着」的楼重新排进待休息（豁免条件变了之后用；真正的判断在空闲时做） */
+    function sweep() {
+        const r = run;
+        if (!r) return;
+        for (const [el, state] of r.floors) {
+            if (state.near === false && !r.resting.has(el)) r.pending.add(el);
+        }
+        if (r.pending.size) scheduleRest();
+    }
+
+    /** 休息中的楼变成了「永不休息」（成了最后几楼、被选中、开始播放）：叫醒 */
+    function wakeExempt() {
+        const r = run;
+        if (!r || !r.resting.size) return;
+        const list = tailOf(r.chat).filter(el => r.resting.has(el));
+        for (const el of r.resting) {
+            if (el.classList.contains('selected') || el.getAttribute('mesid') === '0') list.push(el);
+        }
+        if (list.length) wake(list);
+    }
+
+    // ---------- 观察 ----------
+
+    function onIntersect(entries) {
+        const r = run;
+        if (!r) return;
+        stats.io++;
+        const toWake = [];
+        for (const entry of entries) {
+            const el = entry.target;
+            const state = r.floors.get(el);
+            if (!state) continue;
+            state.near = entry.isIntersecting;
+            if (entry.isIntersecting) {
+                r.pending.delete(el);
+                if (r.resting.has(el)) toWake.push(el);
+            } else if (!r.resting.has(el)) {
+                r.pending.add(el);
+            }
+        }
+        if (toWake.length) wake(toWake);
+        if (r.pending.size) scheduleRest();
+    }
+
+    /** 缓冲区：上下各留多少像素。至少两屏聊天区高；并且要比浏览器自己恢复画面的范围大，保证总是我们先叫醒 */
+    function wantedMargin() {
+        const r = run;
+        const chat = r.chat;
+        const h = chat.clientHeight;
+        if (!h) return 0;
+        const rect = chat.getBoundingClientRect();
+        const win = window.innerHeight || h;
+        const gap = Math.max(0, rect.top, win - rect.bottom);
+        return Math.ceil(Math.max(2 * h, 1.5 * win + gap + 120));
+    }
+
+    function buildObserver(margin) {
+        const r = run;
+        r.io?.disconnect();
+        r.margin = margin;
+        r.io = new IntersectionObserver(guard('intersect', onIntersect), { root: r.chat, rootMargin: `${margin}px 0px ${margin}px 0px`, threshold: 0 });
+        for (const el of r.floors.keys()) r.io.observe(el);
+    }
+
+    /** 聊天区或窗口尺寸变了：缓冲区不够大（或大得离谱）就重建；聊天区变宽变窄则占位高度过期 */
+    function onResize() {
+        const r = run;
+        if (!r) return;
+        const margin = wantedMargin();
+        if (margin && (margin > r.margin || margin < r.margin * 0.5)) buildObserver(margin);
+    }
+
+    function onMutations(records) {
+        const r = run;
+        if (!r) return;
+        stats.mutations++;
+        for (const record of records) {
+            for (const node of record.removedNodes) if (isFloor(node) && node.parentElement !== r.chat) unregister(node);
+            for (const node of record.addedNodes) if (isFloor(node) && node.parentElement === r.chat) register(node);
+        }
+        // 楼层增删后「最后几楼」换了人：新的最后几楼要醒着，原来的可以去休息
+        wakeExempt();
+        sweep();
+    }
+
+    /** 样式整体变过了（换主题、自定义样式变了、别的工具加减样式表）：「这一楼里有没有固定定位元素」要重查 */
+    function bumpEpoch() {
+        const r = run;
+        if (r) r.epoch++;
+    }
+
+    /** 浏览器空闲时再做；没有 requestIdleCallback 的浏览器用短延时代替。返回值非零 */
+    function idle(fn, timeout) {
+        if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => fn(), { timeout });
+        else setTimeout(fn, 60);
+        return 1;
+    }
+
+    // ---------- 开和关 ----------
+
+    function start() {
+        if (run) return;
+        const chat = document.getElementById('chat');
+        if (!chat || !supported()) return;
+        const abort = new AbortController();
+        const r = run = {
+            chat,
+            abort,
+            floors: new Map(),
+            resting: new Set(),
+            pending: new Set(),
+            io: null,
+            margin: 0,
+            epoch: 0,
+            restTimer: 0,
+            carry: 0,
+            owed: null,
+            verifier: null,
+            observers: [],
+        };
+        buildObserver(wantedMargin() || 2000);
+        for (const node of chat.children) if (isFloor(node)) register(node);
+
+        // 只看 #chat 的直接子节点增删
+        const mo = new MutationObserver(guard('mutation', onMutations));
+        mo.observe(chat, { childList: true });
+        r.observers.push(mo);
+
+        if (typeof ResizeObserver === 'function') {
+            const ro = new ResizeObserver(guard('resize', onResize));
+            ro.observe(chat);
+            r.observers.push(ro);
+            r.verifier = new ResizeObserver(guard('verify', verifyAfterLayout));
+            r.observers.push(r.verifier);
+        }
+        const opt = { capture: true, passive: true, signal: abort.signal };
+        window.addEventListener('resize', guard('resize', onResize), opt);
+
+        // 豁免条件可能变了：删除模式的选中、播放开始或结束
+        chat.addEventListener('click', guard('click', () => { wakeExempt(); sweep(); }), opt);
+        chat.addEventListener('play', guard('play', (e) => {
+            const el = e.target instanceof Element ? e.target.closest('.mes') : null;
+            if (el && r.resting.has(el)) wake([el]);
+        }), opt);
+        for (const type of ['pause', 'ended']) chat.addEventListener(type, guard('pause', sweep), opt);
+
+        // 样式整体变了的时机（只用来让「有没有固定定位元素」重查；占位高度过期后不主动做任何事）
+        document.addEventListener('change', guard('theme', (e) => {
+            if (e.target instanceof Element && e.target.id === 'themes') bumpEpoch();
+        }), opt);
+        const custom = document.getElementById('custom-style');
+        if (custom) {
+            const styleMo = new MutationObserver(guard('style', bumpEpoch));
+            styleMo.observe(custom, { childList: true, characterData: true, subtree: true });
+            r.observers.push(styleMo);
+        }
+        // 别的工具往页面里加减样式表（<head> 的直接子节点增删）：楼层高度也可能跟着变
+        const headMo = new MutationObserver(guard('head', (records) => {
+            const touched = (node) => node instanceof HTMLStyleElement || node instanceof HTMLLinkElement;
+            if (records.some(rec => [...rec.addedNodes, ...rec.removedNodes].some(touched))) bumpEpoch();
+        }));
+        headMo.observe(document.head, { childList: true });
+        r.observers.push(headMo);
+    }
+
+    function stop() {
+        const r = run;
+        if (!r) return;
+        try {
+            const all = [...r.resting];
+            const snap = all.length ? snapshot(all) : null;
+            r.abort.abort();
+            r.io?.disconnect();
+            for (const observer of r.observers) observer.disconnect();
+            r.pending.clear();
+            for (const el of r.resting) strip(el);
+            r.resting.clear();
+            // 万一有漏网的（节点被别处搬动过）
+            for (const el of r.chat.querySelectorAll(`.${REST_CLASS}`)) strip(el);
+            if (all.length) finishTransitions(all);
+            settle(snap);
+        } finally {
+            run = null;
+        }
+    }
+
+    const toggle = guard('toggle', (on) => { if (on) start(); else stop(); });
+    if (api.isOn('lightChat')) guard('start', start)();
+    return toggle;
+}

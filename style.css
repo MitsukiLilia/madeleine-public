@@ -872,3 +872,17 @@
     font-weight: 700;
     color: inherit;
 }
+
+/* ---------- v0.5：远离屏幕的楼层暂缓画面排版 ---------- */
+
+/* 休息态：只认主聊天区的直接子楼层（被克隆到别处的节点不带休息态）；打印时不生效。
+   占位高度是这一楼进入休息前一刻量的内容盒高度。
+   flex-shrink: 0 不是隔离：#chat 是纵向弹性盒，不加的话休息中的楼会被压扁到只剩内边距（只加在休息态上，醒着的楼不动）。
+   里面有焦点的楼不算休息（脚本那边进入休息前也会查，这里是补充）。 */
+@media not print {
+    #chat > .mes.madeleine-rest:not(:focus-within) {
+        content-visibility: auto;
+        contain-intrinsic-height: var(--madeleine-rest-h, none);
+        flex-shrink: 0;
+    }
+}
