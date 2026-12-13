@@ -791,3 +791,57 @@
     color: var(--madeleine-row-accent);
     font-weight: 700;
 }
+
+/* ---------- v0.3：扩展面板里的设置栏、防覆盖提示 ---------- */
+
+.madeleine-setting {
+    margin: 0.5em 0 0.9em;
+}
+
+/* 说明小字：跟主题正文颜色，用透明度弱化，不写死色号 */
+.madeleine-setting-hint {
+    display: block;
+    margin: 0.2em 0 0 1.9em;
+    color: var(--SmartThemeBodyColor, inherit);
+    opacity: 0.75;
+    line-height: 1.5;
+}
+
+/* 防覆盖提示在酒馆自己的提示条里，字色跟提示条走 */
+.madeleine-guard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4em 1.4em;
+    margin-top: 0.6em;
+}
+
+.madeleine-guard-note {
+    margin-top: 0.5em;
+    font-weight: 700;
+}
+
+.madeleine-guard-btn {
+    padding: 0.25em 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-shadow: none;
+    cursor: pointer;
+}
+
+.madeleine-guard-btn[data-role="primary"] {
+    font-weight: 700;
+}
+
+.madeleine-guard-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* 保护期间发送按钮点不了，样子上也暗下去 */
+#send_form.madeleine-guard-locked #send_but {
+    opacity: 0.35;
+    cursor: not-allowed;
+}

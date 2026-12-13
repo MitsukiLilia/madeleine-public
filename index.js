@@ -1165,10 +1165,11 @@ async function init() {
         console.warn(LOG, 'group-chats.js namespace unavailable', error);
     }
     bindEvents();
+    import('./src/settings.js').then(m => m.initExtras()).catch(error => console.warn(LOG, 'extras unavailable', error)); // v0.3 的设置栏和三项小功能
     // 扩展可能在 APP_READY 之后才加载完：此刻已经在欢迎页就直接挂
     const id = ctx().getCurrentChatId();
     if (id === undefined || id === null) startObserver();
-    console.log(LOG, 'v0.1.0 loaded');
+    console.log(LOG, 'v0.3.0 loaded');
 }
 
 void init();
