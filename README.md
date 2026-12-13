@@ -1,0 +1,222 @@
+# Madeleine
+
+SillyTavern（酒馆）第三方扩展。名字取自普鲁斯特的玛德琳：咬一口，以前的事就回来了。
+
+酒馆原生欢迎页只按时间列出最近十几条聊天。想找某个角色很早以前的一段聊天，原本要先进这个角色、再开聊天管理才看得到。Madeleine 在欢迎页上加了几个页签，让你**按角色**找到并打开任意一份旧聊天。
+
+- **只读**：不改、不删、不新建聊天文件（「开新聊天」「开始第一次聊天」走酒馆原生的流程）。
+- 不发任何模型请求，不访问外网，不依赖酒馆助手（JS-Slash-Runner）。
+- 只在浏览器 `localStorage` 里记一个值：上次停在哪个页签（键名 `madeleine:tab`）。
+
+版本：0.1.0
+
+## 安装
+
+酒馆 → 扩展 → 安装扩展，填 `https://github.com/MitsukiLilia/madeleine-public`；或者把整个文件夹放进
+`SillyTavern/public/scripts/extensions/third-party/madeleine/`，刷新页面。
+
+装好后关掉当前聊天（或刚打开酒馆、还没进任何聊天时）就能在欢迎页上看到页签。
+
+如果你同时装了别的也会改欢迎页的插件，建议只开一个，免得两边互相挤。
+
+## 页签
+
+欢迎页上多一排：**按角色 ｜ 群聊 (N) ｜ 最近**。会记住你上次停在哪个页签，第一次默认「按角色」。
+
+### 按角色
+
+- 一面角色墙：头像、名字、右上角的数字是这个角色的存档数。
+- 最近聊过的在前面；没聊过的卡排在最后，按名字排。
+- 存档数是在后台一点点数出来的（每次几个角色），角色多的时候数字会陆续出现，不会卡住首屏。
+- 点一张卡，弹出这个角色的全部存档：
+  - **标题**：默认名字（形如「角色名 - 2026-9-14@15h32m10s」）会去掉重复的角色名、日期变成 `2026-09-14 15:32`；你自己改过名字的存档、`Branch #N` 分支存档，标题加粗、换强调色。
+  - **最后一句**：去掉思维链（`<thinking>` 等）、样式、HTML、代码块之后的正文，最多两行。
+  - **时间**：7 天内显示「今天 / 昨天 / N 天前」，更早的显示 `MM-DD`，跨年显示 `YYYY-MM-DD`。
+  - **楼层数**。
+  - 这个角色当前挂着的那份存档有「当前」小标。
+  - 存档超过 10 条时，顶上会出现「时间 / 楼层」排序和「藏掉只有开场白的存档」。
+  - 右上角「开新聊天」：选中角色后走酒馆原生的新建聊天。
+  - 没有存档的角色：显示「开始第一次聊天」，点了会选中这个角色，酒馆会自动建一份带开场白的聊天。
+- 手机上存档面板从下面弹出，宽屏上是居中的浮层。安卓侧滑返回只关面板，不会退出酒馆。关掉面板回到角色墙原来的位置。
+
+### 群聊 (N)
+
+样子和规则同「按角色」。群聊没有自己的头像时用成员头像拼成小格子（最多 4 个）。没有任何群聊时这个页签不显示。
+
+### 最近
+
+就是酒馆原生的「最近聊天」列表，原样保留（置顶、改名、删除、展开都还是原生的）。Madeleine 只负责在别的页签时把它藏起来。
+
+### 搜索
+
+「按角色」「群聊」页顶部有一个搜索框：
+
+- 输入角色名：筛出匹配的角色卡，同时列出成员里有这个角色的群聊。
+- 输入的字命中某份存档的标题：在结果最上面直接列出这份存档，点一下就打开。
+  只在已经拿到的存档文件名里找（角色墙背景数存档数时就拿到了），不为搜索去读聊天内容。
+- 不做全文搜索。
+
+## 主题口子
+
+给主题作者：Madeleine 的样子全部由 `--madeleine-*` CSS 变量和固定的类名决定，主题只写 CSS 就能装修。
+
+### 默认样式
+
+默认是一套自带底板的「浅纸色底 + 深色字」，**不读**酒馆的 `--SmartTheme*` 变量，所以不管酒馆主题是深是浅，字都清楚。默认值写在 `:where(:root)` 上（优先级为 0），主题在 `:root`、`body` 或任何更具体的选择器里赋值就会覆盖，不需要 `!important`。
+
+### 变量表
+
+| 变量 | 管什么 | 默认 |
+| --- | --- | --- |
+| `--madeleine-font` | 插件整体字体 | `inherit` |
+| `--madeleine-font-size` | 插件整体字号基准 | `1rem` |
+| `--madeleine-accent` | 强调色：按钮、「开始第一次聊天」、焦点框 | `#9a4a2a` |
+| `--madeleine-accent-text` | 强调色上的字 | `#ffffff` |
+| `--madeleine-tabs-bg` | 页签条底色（也用于排序切换、关闭按钮底） | `#efe6d8` |
+| `--madeleine-tab-text` | 未选中页签字色 | `#3d3128` |
+| `--madeleine-tab-active-bg` | 选中页签底色 | `#9a4a2a` |
+| `--madeleine-tab-active-text` | 选中页签字色 | `#ffffff` |
+| `--madeleine-search-bg` | 搜索框底色 | `#fffdf8` |
+| `--madeleine-search-text` | 搜索框字色 | `#2b221c` |
+| `--madeleine-search-placeholder` | 搜索框占位字色、放大镜 | `#7a6a5c` |
+| `--madeleine-search-border` | 搜索框描边 | `#d9cbb6` |
+| `--madeleine-surface-bg` | 页签下面那块内容区的底板 | `#f8f2e8` |
+| `--madeleine-surface-text` | 底板上的字（小标题、空状态） | `#3d3128` |
+| `--madeleine-card-bg` | 卡片底色 | `#fffdf8` |
+| `--madeleine-card-text` | 卡片字色 | `#2b221c` |
+| `--madeleine-card-border` | 卡片描边 | `#e0d3bf` |
+| `--madeleine-card-radius` | 卡片圆角（存档条圆角是它的 0.8 倍） | `12px` |
+| `--madeleine-card-shadow` | 卡片阴影 | 一层很淡的阴影 |
+| `--madeleine-card-aspect` | 头像区宽高比 | `3 / 4` |
+| `--madeleine-card-media-bg` | 头像区底色（图片没出来时看到的） | `#eadfce` |
+| `--madeleine-card-media` | **卡面图**：填 `url(...)` 就盖在头像位置上 | `none` |
+| `--madeleine-card-min` | 窄容器里一张卡的最小宽度（决定一行几张） | `104px` |
+| `--madeleine-card-min-mid` | 中等容器（640–1099px）里的最小卡宽 | `112px` |
+| `--madeleine-card-min-wide` | 宽容器（≥ 1100px）里的最小卡宽 | `172px` |
+| `--madeleine-badge-bg` | 存档数角标底色 | `#2b221c` |
+| `--madeleine-badge-text` | 存档数角标字色 | `#fffdf8` |
+| `--madeleine-name-bg` | 名牌底色 | `#fffdf8` |
+| `--madeleine-name-text` | 名牌字色 | `#2b221c` |
+| `--madeleine-name-font` | 名牌字体 | `inherit` |
+| `--madeleine-panel-bg` | 存档面板底色 | `#fbf6ee` |
+| `--madeleine-panel-text` | 存档面板字色 | `#2b221c` |
+| `--madeleine-panel-radius` | 存档面板圆角 | `16px` |
+| `--madeleine-backdrop` | 面板后面的遮罩 | 半透明深色 |
+| `--madeleine-row-bg` | 存档条底色 | `#fffdf8` |
+| `--madeleine-row-text` | 存档条主字色（最后一句） | `#2b221c` |
+| `--madeleine-row-muted` | 存档条次要字色（时间、楼层、默认标题） | `#6b5a4b` |
+| `--madeleine-row-border` | 存档条描边 | `#e6dac8` |
+| `--madeleine-row-accent` | 存档条强调色（改过名/分支的标题、「当前」小标） | `#9a4a2a` |
+
+角色墙的列数按 Madeleine 内容区自己的宽度（容器查询）决定，不看屏幕宽度：手机上大约 3 列，电脑竖屏铺满时 5～7 列。
+
+### DOM 结构
+
+以下结构和类名在 0.x 的小版本内不改。所有类名都以 `madeleine-` 开头。
+
+**欢迎页上**（插在原生 `.welcomeRecent` 前面）：
+
+```
+.welcomePanel.madeleine-hide-recent        ← 不在「最近」页签时加这个类（原生列表和「最近的聊天」几个字靠它藏起来）
+  .madeleine-root[data-tab="chars|groups|recent"]
+    .madeleine-tabs[role=tablist]
+      button.madeleine-tab[data-tab][aria-selected]      ← 选中的还有 .is-active
+    .madeleine-view                                      ← 内容区底板，也是容器查询的容器（名字 madeleine）
+      label.madeleine-search
+        .madeleine-icon
+        input.madeleine-search-input
+      .madeleine-results[data-tab]
+        .madeleine-section-title                         ← 搜索时的「存档标题 / 角色 / 相关群聊」小标题
+        .madeleine-hits                                  ← 搜索命中的存档
+          .madeleine-hit[data-file][data-kind][data-is-group][data-avatar | data-group-id]
+            .madeleine-hit-media > img
+            .madeleine-hit-text > .madeleine-hit-title + .madeleine-hit-owner
+            .madeleine-hit-status                        ← 「正在打开…」
+        .madeleine-wall                                  ← 角色墙（CSS Grid）
+          .madeleine-card[data-avatar][data-index][data-chat-count][data-is-group]
+            .madeleine-card-media[data-initial]          ← 头像外包的容器；::before 是图片没出来时的首字，::after 是卡面图
+              img.madeleine-card-avatar                  ← 单人卡、有自己头像的群聊
+              .madeleine-collage[data-count] > img.madeleine-collage-img   ← 没有头像的群聊：成员拼图
+            .madeleine-card-badge                        ← 存档数（还没数出来时为空、不显示）
+            .madeleine-card-name                         ← 名牌
+        .madeleine-empty                                 ← 空状态
+```
+
+卡片上的 `data-*`：
+
+- `data-avatar`：角色的头像文件名（唯一主键；群聊卡为空）
+- `data-group-id`：群聊 id（只有群聊卡有）
+- `data-char-id`：角色在酒馆角色列表里的序号（只有单人卡有）
+- `data-index`：这张卡在当前这面墙里的位置，从 0 开始（可以拿来做奇偶格、按格子换图）
+- `data-chat-count`：存档数；还没数出来时是空字符串
+- `data-is-group`：`"true"` / `"false"`
+
+**存档面板**（挂在 `<body>` 下）：
+
+```
+.madeleine-overlay                                       ← 打开后加 .is-open
+  .madeleine-backdrop
+  section.madeleine-sheet[role=dialog][data-is-group][data-avatar | data-group-id]
+    header.madeleine-sheet-head
+      .madeleine-sheet-media[data-initial] > img | .madeleine-collage
+      .madeleine-sheet-heading > .madeleine-sheet-name + .madeleine-sheet-sub
+      button.madeleine-sheet-new                         ← 开新聊天（没有存档时隐藏）
+      button.madeleine-sheet-close
+    .madeleine-sheet-tools                               ← 存档超过 10 条才显示
+      .madeleine-seg > button.madeleine-seg-btn[data-value="time|items"][aria-pressed]
+      button.madeleine-toggle[aria-pressed]              ← 藏掉只有开场白的存档
+    .madeleine-sheet-body
+      ul.madeleine-chat-list
+        li.madeleine-chat[data-file][data-kind][data-current][data-items]   ← 正在打开时加 .is-opening
+          .madeleine-chat-head
+            .madeleine-chat-title
+            .madeleine-chat-current                      ← 「当前」（只有当前存档有）
+          p.madeleine-chat-preview[data-empty]
+          .madeleine-chat-meta
+            .madeleine-chat-time
+            .madeleine-chat-items
+            .madeleine-chat-status                       ← 「正在打开…」
+      .madeleine-empty > p + button.madeleine-first-chat ← 没有存档时
+      .madeleine-loading
+```
+
+存档条上的 `data-*`：
+
+- `data-file`：存档文件名（不带 `.jsonl`）
+- `data-kind`：`default`（酒馆自动起的名字）/ `renamed`（改过名）/ `branch`（分支）
+- `data-current`：`"true"` / `"false"`
+- `data-items`：楼层数
+
+### 一个例子
+
+把角色卡做成礼盒里的格子、名牌做成小标签：
+
+```css
+:root {
+    --madeleine-card-bg: #3b2418;
+    --madeleine-card-border: #6b4630;
+    --madeleine-card-radius: 6px;
+    --madeleine-card-aspect: 1 / 1;
+    --madeleine-card-media: url('/user/images/my-theme/box-cell.png');
+    --madeleine-name-bg: #f4e3c3;
+    --madeleine-name-text: #3b2418;
+    --madeleine-name-font: 'Some Serif', serif;
+}
+.madeleine-card[data-index$="1"] .madeleine-card-media,
+.madeleine-card[data-index$="3"] .madeleine-card-media { --madeleine-card-media: url('/user/images/my-theme/box-cell-2.png'); }
+.madeleine-card-name { border-radius: 0 0 6px 6px; }
+```
+
+## 兼容性
+
+在 SillyTavern 1.19.0 上开发和测试。打开群聊和开新聊天用到了酒馆模块里导出的 `openGroupById`、`doNewChat`（`getContext()` 上没有）；如果以后的酒馆不再导出它们，打开群聊会提示失败、「开新聊天」会退化成「进入这个角色的当前聊天」，单人存档的打开不受影响。
+
+## 署名
+
+mitsuki / klaude
+
+## 许可
+
+[PolyForm Noncommercial 1.0.0](LICENSE)。可以自用、修改、分享，不可商用。
+
+作者：mitsuki & klaude

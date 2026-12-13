@@ -1,0 +1,11 @@
+{
+    "display_name": "Madeleine",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "mitsuki / klaude",
+    "version": "0.1.0",
+    "homePage": ""
+}

@@ -1,0 +1,768 @@
+/* =====================================================================
+ * Madeleine v0.1.0 · 样式
+ *
+ * 给主题作者：下面这一块就是全部的装修口子。
+ * - 默认值写在 :where(:root) 上（优先级为 0），主题在 :root、body 或任何
+ *   更具体的选择器里重新赋值就会覆盖，不需要 !important。
+ * - 默认是一套自带底板的「浅纸色底 + 深色字」，不读酒馆的 --SmartTheme* 变量，
+ *   所以不管酒馆主题是深是浅，默认态的字都清楚。
+ * - DOM 结构和类名见 README「主题口子」一节，小版本内不改。
+ * ===================================================================== */
+
+:where(:root) {
+    /* —— 通用 —— */
+    --madeleine-font: inherit;                 /* 插件整体字体 */
+    --madeleine-font-size: 1rem;               /* 插件整体字号基准（其余字号都是它的倍数） */
+    --madeleine-accent: #9a4a2a;               /* 强调色：选中页签、按钮、「当前」小标、焦点框 */
+    --madeleine-accent-text: #ffffff;          /* 强调色上的字 */
+
+    /* —— 页签 —— */
+    --madeleine-tabs-bg: #efe6d8;              /* 页签条底色 */
+    --madeleine-tab-text: #3d3128;             /* 未选中页签字色 */
+    --madeleine-tab-active-bg: #9a4a2a;        /* 选中页签底色 */
+    --madeleine-tab-active-text: #ffffff;      /* 选中页签字色 */
+
+    /* —— 搜索框 —— */
+    --madeleine-search-bg: #fffdf8;            /* 搜索框底色 */
+    --madeleine-search-text: #2b221c;          /* 搜索框字色 */
+    --madeleine-search-placeholder: #7a6a5c;   /* 搜索框占位字色 */
+    --madeleine-search-border: #d9cbb6;        /* 搜索框描边 */
+
+    /* —— 区块小标题、空状态（墙外面那层的字） —— */
+    --madeleine-surface-bg: #f8f2e8;           /* 插件内容区的底板（页签以下、墙所在的那一块） */
+    --madeleine-surface-text: #3d3128;         /* 底板上的字：小标题、空状态 */
+
+    /* —— 角色卡 —— */
+    --madeleine-card-bg: #fffdf8;              /* 卡片底色 */
+    --madeleine-card-text: #2b221c;            /* 卡片字色 */
+    --madeleine-card-border: #e0d3bf;          /* 卡片描边 */
+    --madeleine-card-radius: 12px;             /* 卡片圆角 */
+    --madeleine-card-shadow: 0 1px 2px rgba(60, 40, 20, 0.12); /* 卡片阴影，不要可设 none */
+    --madeleine-card-aspect: 3 / 4;            /* 头像区宽高比 */
+    --madeleine-card-media-bg: #eadfce;        /* 头像区底色（图片没加载出来时看到的颜色） */
+    --madeleine-card-media: none;              /* 卡面图：填 url(...) 就盖在头像位置上（例：礼盒格子） */
+    --madeleine-card-min: 104px;               /* 手机上一张卡的最小宽度（决定一行几张） */
+    --madeleine-card-min-mid: 112px;           /* 中等容器（640–1099px，例：电脑上的聊天栏）里一张卡的最小宽度 */
+    --madeleine-card-min-wide: 172px;          /* 很宽的容器（≥ 1100px，例：电脑竖屏铺满）里一张卡的最小宽度 */
+
+    /* —— 存档数角标 —— */
+    --madeleine-badge-bg: #2b221c;             /* 角标底色 */
+    --madeleine-badge-text: #fffdf8;           /* 角标字色 */
+
+    /* —— 名牌 —— */
+    --madeleine-name-bg: #fffdf8;              /* 名牌底色 */
+    --madeleine-name-text: #2b221c;            /* 名牌字色 */
+    --madeleine-name-font: inherit;            /* 名牌字体 */
+
+    /* —— 存档面板 —— */
+    --madeleine-panel-bg: #fbf6ee;             /* 面板底色 */
+    --madeleine-panel-text: #2b221c;           /* 面板字色（头部名字等） */
+    --madeleine-panel-radius: 16px;            /* 面板圆角 */
+    --madeleine-backdrop: rgba(20, 14, 10, 0.55); /* 面板后面的遮罩 */
+
+    /* —— 存档条 —— */
+    --madeleine-row-bg: #fffdf8;               /* 存档条底色 */
+    --madeleine-row-text: #2b221c;             /* 存档条主字色（标题、最后一句） */
+    --madeleine-row-muted: #6b5a4b;            /* 存档条次要字色（时间、楼层、默认标题） */
+    --madeleine-row-border: #e6dac8;           /* 存档条描边 */
+    --madeleine-row-accent: #9a4a2a;           /* 存档条强调色：改过名/分支的标题、「当前」小标 */
+}
+
+/* ---------- 和原生欢迎页的衔接 ---------- */
+
+.welcomePanel.madeleine-hide-recent .welcomeRecent {
+    display: none !important;
+}
+
+/* 「最近的聊天」这几个字只属于原生列表：不在「最近」页签时把字藏起来（节点还在，旁边的链接按钮不动） */
+.welcomePanel.madeleine-hide-recent .recentChatsTitle {
+    visibility: hidden;
+}
+
+.madeleine-root {
+    font-family: var(--madeleine-font);
+    font-size: var(--madeleine-font-size);
+    line-height: 1.45;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+    min-width: 0;
+}
+
+.madeleine-root *,
+.madeleine-overlay * {
+    box-sizing: border-box;
+}
+
+.madeleine-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+}
+
+/* ---------- 页签 ---------- */
+
+.madeleine-tabs {
+    display: flex;
+    gap: 0.3em;
+    padding: 0.3em;
+    border-radius: 999px;
+    background: var(--madeleine-tabs-bg);
+    width: 100%;
+    max-width: 36em;
+}
+
+.madeleine-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    appearance: none;
+    border: 0;
+    margin: 0;
+    padding: 0.55em 0.8em;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--madeleine-tab-text);
+    font: inherit;
+    font-size: 1em;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.madeleine-tab.is-active,
+.madeleine-tab[aria-selected="true"] {
+    background: var(--madeleine-tab-active-bg);
+    color: var(--madeleine-tab-active-text);
+}
+
+.madeleine-tab:focus-visible,
+.madeleine-card:focus-visible,
+.madeleine-hit:focus-visible,
+.madeleine-chat:focus-visible,
+.madeleine-overlay button:focus-visible {
+    outline: 2px solid var(--madeleine-accent);
+    outline-offset: 2px;
+}
+
+/* ---------- 内容区 ---------- */
+
+.madeleine-view {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7em;
+    padding: 0.7em;
+    border-radius: var(--madeleine-card-radius);
+    background: var(--madeleine-surface-bg);
+    color: var(--madeleine-surface-text);
+    container-type: inline-size;
+    container-name: madeleine;
+}
+
+.madeleine-view[hidden] {
+    display: none;
+}
+
+.madeleine-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0 0.8em;
+    border: 1px solid var(--madeleine-search-border);
+    border-radius: 999px;
+    background: var(--madeleine-search-bg);
+    color: var(--madeleine-search-placeholder);
+    cursor: text;
+}
+
+.madeleine-search .madeleine-icon {
+    font-size: 1.05em;
+}
+
+.madeleine-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    appearance: none;
+    border: 0 !important;
+    outline: none;
+    margin: 0;
+    padding: 0.6em 0;
+    background: transparent !important;
+    color: var(--madeleine-search-text) !important;
+    font: inherit;
+    font-size: 1em;
+    box-shadow: none !important;
+}
+
+.madeleine-search-input::placeholder {
+    color: var(--madeleine-search-placeholder);
+    opacity: 1;
+}
+
+.madeleine-results {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6em;
+}
+
+.madeleine-section-title {
+    font-size: 0.9em;
+    font-weight: 700;
+    color: var(--madeleine-surface-text);
+    margin-top: 0.2em;
+}
+
+.madeleine-empty {
+    padding: 1.2em 0.5em;
+    text-align: center;
+    color: var(--madeleine-surface-text);
+}
+
+.madeleine-empty p {
+    margin: 0 0 0.9em;
+}
+
+/* ---------- 角色墙 ---------- */
+
+.madeleine-wall {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--madeleine-card-min), 1fr));
+    gap: 0.6em;
+}
+
+@container madeleine (min-width: 640px) {
+    .madeleine-wall {
+        grid-template-columns: repeat(auto-fill, minmax(var(--madeleine-card-min-mid), 1fr));
+        gap: 0.8em;
+    }
+}
+
+@container madeleine (min-width: 1100px) {
+    .madeleine-wall {
+        grid-template-columns: repeat(auto-fill, minmax(var(--madeleine-card-min-wide), 1fr));
+        gap: 1em;
+    }
+}
+
+.madeleine-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--madeleine-card-border);
+    border-radius: var(--madeleine-card-radius);
+    background: var(--madeleine-card-bg);
+    color: var(--madeleine-card-text);
+    box-shadow: var(--madeleine-card-shadow);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s ease;
+}
+
+.madeleine-card:active {
+    transform: scale(0.97);
+}
+
+.madeleine-card-media,
+.madeleine-hit-media,
+.madeleine-sheet-media {
+    position: relative;
+    overflow: hidden;
+    background: var(--madeleine-card-media-bg);
+}
+
+.madeleine-card-media {
+    width: 100%;
+    aspect-ratio: var(--madeleine-card-aspect);
+}
+
+/* 图片没加载出来时露出名字的第一个字 */
+.madeleine-card-media::before,
+.madeleine-hit-media::before,
+.madeleine-sheet-media::before {
+    content: attr(data-initial);
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6em;
+    font-weight: 700;
+    color: var(--madeleine-card-text);
+    opacity: 0.45;
+}
+
+.madeleine-card-media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--madeleine-card-media) center / cover no-repeat;
+    pointer-events: none;
+}
+
+.madeleine-card-avatar,
+.madeleine-hit-media > img,
+.madeleine-sheet-media > img {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+}
+
+.madeleine-collage {
+    position: relative;
+    display: grid;
+    width: 100%;
+    height: 100%;
+    gap: 1px;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+}
+
+.madeleine-collage[data-count="1"] {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+}
+
+.madeleine-collage[data-count="2"] {
+    grid-template-rows: 1fr;
+}
+
+.madeleine-collage[data-count="3"] > img:first-child {
+    grid-row: span 2;
+}
+
+.madeleine-collage-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+    object-position: center top;
+}
+
+.madeleine-card-badge {
+    position: absolute;
+    top: 0.35em;
+    right: 0.35em;
+    z-index: 2;
+    min-width: 1.7em;
+    padding: 0.1em 0.45em;
+    border-radius: 999px;
+    background: var(--madeleine-badge-bg);
+    color: var(--madeleine-badge-text);
+    font-size: 0.8em;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.madeleine-card-badge:empty {
+    display: none;
+}
+
+.madeleine-card-name {
+    padding: 0.4em 0.5em 0.45em;
+    background: var(--madeleine-name-bg);
+    color: var(--madeleine-name-text);
+    font-family: var(--madeleine-name-font);
+    font-size: 0.92em;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- 搜索命中的存档条 ---------- */
+
+.madeleine-hits {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4em;
+}
+
+.madeleine-hit {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.5em 0.7em;
+    border: 1px solid var(--madeleine-row-border);
+    border-radius: calc(var(--madeleine-card-radius) * 0.8);
+    background: var(--madeleine-row-bg);
+    color: var(--madeleine-row-text);
+    cursor: pointer;
+}
+
+.madeleine-hit-media {
+    flex: 0 0 auto;
+    width: 2.4em;
+    height: 2.4em;
+    border-radius: 50%;
+}
+
+.madeleine-hit-media::before {
+    font-size: 1em;
+}
+
+.madeleine-hit-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.madeleine-hit-title {
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.madeleine-hit-owner {
+    font-size: 0.85em;
+    color: var(--madeleine-row-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.madeleine-hit-status {
+    flex: 0 0 auto;
+    font-size: 0.85em;
+    color: var(--madeleine-row-accent);
+}
+
+.madeleine-hit.is-opening,
+.madeleine-chat.is-opening {
+    opacity: 0.7;
+    pointer-events: none;
+}
+
+/* ---------- 存档面板 ---------- */
+
+.madeleine-overlay {
+    /* 酒馆给 <html> 加了 transform，fixed 元素会以高度为 0 的 <html> 为参照，所以宽高要写死成视口大小 */
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 9990;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    font-family: var(--madeleine-font);
+    font-size: var(--madeleine-font-size);
+    line-height: 1.45;
+}
+
+.madeleine-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--madeleine-backdrop);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+.madeleine-sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: 86dvh;
+    border-radius: var(--madeleine-panel-radius) var(--madeleine-panel-radius) 0 0;
+    background: var(--madeleine-panel-bg);
+    color: var(--madeleine-panel-text);
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.25);
+    transform: translateY(24px);
+    opacity: 0;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+.madeleine-overlay.is-open .madeleine-backdrop {
+    opacity: 1;
+}
+
+.madeleine-overlay.is-open .madeleine-sheet {
+    transform: none;
+    opacity: 1;
+}
+
+@media (min-width: 700px) {
+    .madeleine-overlay {
+        align-items: center;
+        padding: 4vh 2em;
+    }
+
+    .madeleine-sheet {
+        width: min(46em, 100%);
+        max-height: min(80vh, 70em);
+        border-radius: var(--madeleine-panel-radius);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .madeleine-sheet,
+    .madeleine-backdrop,
+    .madeleine-card {
+        transition: none;
+    }
+}
+
+.madeleine-sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    padding: 0.9em 0.9em 0.7em;
+    border-bottom: 1px solid var(--madeleine-row-border);
+}
+
+.madeleine-sheet-media {
+    flex: 0 0 auto;
+    width: 3.2em;
+    height: 3.2em;
+    border-radius: 50%;
+}
+
+.madeleine-sheet-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.madeleine-sheet-name {
+    font-size: 1.15em;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.madeleine-sheet-sub {
+    font-size: 0.85em;
+    color: var(--madeleine-row-muted);
+}
+
+.madeleine-sheet-new,
+.madeleine-sheet-close,
+.madeleine-first-chat,
+.madeleine-seg-btn,
+.madeleine-toggle {
+    appearance: none;
+    margin: 0;
+    font: inherit;
+    cursor: pointer;
+}
+
+.madeleine-sheet-new {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.4em 0.8em;
+    border: 1px solid var(--madeleine-accent);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--madeleine-accent);
+    font-size: 0.88em;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.madeleine-sheet-new[hidden] {
+    display: none;
+}
+
+.madeleine-sheet-new:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.madeleine-sheet-close {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4em;
+    height: 2.4em;
+    border: 0;
+    border-radius: 50%;
+    background: var(--madeleine-tabs-bg);
+    color: var(--madeleine-panel-text);
+    font-size: 1em;
+}
+
+.madeleine-sheet-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.6em 0.9em 0;
+}
+
+.madeleine-sheet-tools[hidden] {
+    display: none;
+}
+
+.madeleine-seg {
+    display: inline-flex;
+    padding: 0.2em;
+    border-radius: 999px;
+    background: var(--madeleine-tabs-bg);
+}
+
+.madeleine-seg-btn {
+    padding: 0.3em 0.9em;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--madeleine-tab-text);
+    font-size: 0.88em;
+    font-weight: 600;
+}
+
+.madeleine-seg-btn[aria-pressed="true"] {
+    background: var(--madeleine-tab-active-bg);
+    color: var(--madeleine-tab-active-text);
+}
+
+.madeleine-toggle {
+    padding: 0.35em 0.9em;
+    border: 1px solid var(--madeleine-row-border);
+    border-radius: 999px;
+    background: var(--madeleine-row-bg);
+    color: var(--madeleine-row-text);
+    font-size: 0.88em;
+    font-weight: 600;
+}
+
+.madeleine-toggle[aria-pressed="true"] {
+    border-color: var(--madeleine-tab-active-bg);
+    background: var(--madeleine-tab-active-bg);
+    color: var(--madeleine-tab-active-text);
+}
+
+.madeleine-sheet-body {
+    flex: 1 1 auto;
+    min-height: 8em;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.7em 0.9em 1em;
+}
+
+.madeleine-loading {
+    padding: 1.5em 0;
+    text-align: center;
+    color: var(--madeleine-row-muted);
+}
+
+.madeleine-sheet-body .madeleine-empty {
+    color: var(--madeleine-panel-text);
+}
+
+.madeleine-first-chat {
+    padding: 0.6em 1.4em;
+    border: 0;
+    border-radius: 999px;
+    background: var(--madeleine-accent);
+    color: var(--madeleine-accent-text);
+    font-weight: 700;
+}
+
+.madeleine-chat-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+}
+
+.madeleine-chat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25em;
+    padding: 0.65em 0.8em;
+    border: 1px solid var(--madeleine-row-border);
+    border-radius: calc(var(--madeleine-card-radius) * 0.8);
+    background: var(--madeleine-row-bg);
+    color: var(--madeleine-row-text);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.madeleine-chat[data-current="true"] {
+    border-color: var(--madeleine-row-accent);
+}
+
+.madeleine-chat-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    min-width: 0;
+}
+
+.madeleine-chat-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-weight: 500;
+    color: var(--madeleine-row-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.madeleine-chat[data-kind="renamed"] .madeleine-chat-title,
+.madeleine-chat[data-kind="branch"] .madeleine-chat-title {
+    font-weight: 800;
+    color: var(--madeleine-row-accent);
+}
+
+.madeleine-chat-current {
+    flex: 0 0 auto;
+    padding: 0 0.5em;
+    border-radius: 999px;
+    background: var(--madeleine-row-accent);
+    color: var(--madeleine-accent-text);
+    font-size: 0.78em;
+    font-weight: 700;
+    line-height: 1.6;
+}
+
+.madeleine-chat-preview {
+    margin: 0;
+    color: var(--madeleine-row-text);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-chat-preview[data-empty="true"] {
+    color: var(--madeleine-row-muted);
+}
+
+.madeleine-chat-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.9em;
+    font-size: 0.85em;
+    color: var(--madeleine-row-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.madeleine-chat-status {
+    margin-left: auto;
+    color: var(--madeleine-row-accent);
+    font-weight: 700;
+}
