@@ -1,13 +1,18 @@
 // Madeleine · 第三项：防止聊天被开场白覆盖。
-// 对 window.fetch 加一层薄包装，只看两类请求：
-//   POST /api/chats/get   单角色聊天的读取：失败就重试两次；仍失败，给这份聊天打上「拦截」标记
-//   POST /api/chats/save  单角色聊天的保存：目标是带标记的聊天时不发出去，直接回一个失败的响应
+// 对 window.fetch 加一层薄包装，只看四条路径（单角色和群聊各一对）：
+//   POST /api/chats/get、/api/chats/group/get    聊天的读取：失败就重试两次；仍失败，给这份聊天打上「拦截」标记
+//   POST /api/chats/save、/api/chats/group/save  聊天的保存：目标是带标记的聊天时不发出去，直接回一个失败的响应
 // 其余请求第一行就原样交给原来的 fetch。标记只在内存里，刷新页面即清空。
-// 拦截只在「读取既有聊天失败」时进入：新聊天的读取是 200 加空内容，不算失败。
+// 拦截只在「读取既有聊天失败」时进入：新聊天（含新建的群聊、还没聊过的群）的读取是 200 加空内容，不算失败。
+// 群聊的两种失败形态：读取返回非 200，官方当成空聊天、塞进成员的开场白并立刻保存；
+// 读取抛异常，官方这次重载直接失败、内存里的聊天已被清空，之后任何一次保存都会把空聊天写盘。两种都靠拦保存挡住。
 
 const RETRY_DELAYS = [800, 1500]; // 最多重试 2 次；手机从后台回来时网络要一两秒才醒
 const PATH_GET = '/api/chats/get';
 const PATH_SAVE = '/api/chats/save';
+const PATH_GROUP_GET = '/api/chats/group/get';
+const PATH_GROUP_SAVE = '/api/chats/group/save';
+const GROUP_PREFIX = '\u0000group\n'; // 群聊的键以它开头；头像文件名里不会有这个字符，和单角色的键不会相撞
 const RETRYING = 'retrying';      // 第一次失败起的临时标记：重试期间也拦保存
 const BLOCKED = 'blocked';        // 重试用完仍失败
 
@@ -19,7 +24,7 @@ export function initChatGuard(api) {
     const { TEXT, LOG, ctx } = api;
 
     let enabled = api.isOn('chatGuard');
-    /** @type {Map<string, string>} 带标记的聊天：键 = 头像文件名 + 换行 + 聊天文件名 */
+    /** @type {Map<string, string>} 带标记的聊天。单角色的键 = 头像文件名 + 换行 + 聊天文件名；群聊的键 = 前缀 + 群聊聊天文件的标识 */
     const marks = new Map();
     /** 那条常驻提示 */
     let toast = null;
@@ -35,25 +40,35 @@ export function initChatGuard(api) {
         return `${avatar}\n${file}`;
     }
 
-    function keyFromBody(body) {
+    function makeGroupKey(chatId) {
+        if (typeof chatId !== 'string' && typeof chatId !== 'number') return null;
+        const id = String(chatId);
+        return id ? GROUP_PREFIX + id : null;
+    }
+
+    /** @param {boolean} group 这条请求是不是群聊接口（群聊请求体里只有聊天文件的标识 id） */
+    function keyFromBody(body, group) {
         if (typeof body !== 'string') return null;
         try {
             const data = JSON.parse(body);
-            return makeKey(data?.avatar_url, data?.file_name);
+            return group ? makeGroupKey(data?.id) : makeKey(data?.avatar_url, data?.file_name);
         } catch {
             return null;
         }
     }
 
-    /** 当前打开的单角色聊天的键；群聊或没开聊天时为 null */
+    /** 当前打开的聊天的键（单角色或群聊）；没开聊天时为 null */
     function currentKey() {
         const c = ctx();
-        if (c.groupId) return null;
+        if (c.groupId) {
+            const group = Array.isArray(c.groups) ? c.groups.find(g => g && String(g.id) === String(c.groupId)) : null;
+            return group ? makeGroupKey(group.chat_id) : null;
+        }
         const ch = c.characterId !== undefined && c.characterId !== null ? c.characters?.[c.characterId] : null;
         return ch ? makeKey(ch.avatar, ch.chat) : null;
     }
 
-    /** 只认「字符串或 URL ＋ init 对象」、同源、POST 的两条路径 */
+    /** 只认「字符串或 URL ＋ init 对象」、同源、POST 的四条路径 */
     function classify(input, init) {
         const raw = typeof input === 'string' ? input : input.href;
         if (raw.indexOf('/api/chats/') === -1) return null;
@@ -67,6 +82,8 @@ export function initChatGuard(api) {
         if (url.origin !== window.location.origin) return null;
         if (url.pathname === PATH_GET) return 'get';
         if (url.pathname === PATH_SAVE) return 'save';
+        if (url.pathname === PATH_GROUP_GET) return 'group-get';
+        if (url.pathname === PATH_GROUP_SAVE) return 'group-save';
         return null;
     }
 
@@ -208,7 +225,7 @@ export function initChatGuard(api) {
     // ---------- 官方那条「聊天无法保存」 ----------
     // 我们拦下保存后，官方会照常弹一条红色的「聊天无法保存」，和上面那条「原记录安全」读着打架。
     // 拦截之后的一小段时间里把它收掉；只认标题和正文都对得上的那一条，不改 toastr 的任何方法。
-    const SRC_SAVE_TITLE = 'Chat could not be saved';
+    const SRC_SAVE_TITLES = ['Chat could not be saved', 'Group Chat could not be saved', 'Group chat could not be saved'];
     const SRC_SAVE_BODY = 'Check the server connection and reload the page to prevent data loss.';
     let sweepUntil = 0;
     let sweepTimer = 0;
@@ -221,10 +238,10 @@ export function initChatGuard(api) {
     function sweepSaveError() {
         sweepTimer = 0;
         try {
-            const title = translate(SRC_SAVE_TITLE);
+            const titles = SRC_SAVE_TITLES.map(translate);
             const body = translate(SRC_SAVE_BODY);
             for (const node of document.querySelectorAll('#toast-container > .toast-error')) {
-                if (node.querySelector('.toast-title')?.textContent !== title) continue;
+                if (!titles.includes(node.querySelector('.toast-title')?.textContent)) continue;
                 if (node.querySelector('.toast-message')?.textContent !== body) continue;
                 node.style.display = 'none';
                 toastr.clear($(node), { force: true });
@@ -244,6 +261,7 @@ export function initChatGuard(api) {
     // ---------- 拦截期间不发起生成 ----------
     // 走官方给扩展留的入口（manifest.json 里的 generate_interceptor）：眼前这份聊天带着拦截标记时，
     // 重新生成、继续、斜杠命令触发的生成一律不发出去，免得白花一次生成（结果反正存不了盘）。
+    // 群聊的自动轮流发言、点成员让某人发言，最后都落到官方同一个生成函数里，每个成员开口前都会经过这里。
     globalThis.madeleineChatGuardInterceptor = (_chat, _contextSize, abort) => {
         try {
             if (!enabled) return;
@@ -260,8 +278,8 @@ export function initChatGuard(api) {
 
     // ---------- 读取 ----------
 
-    async function guardedGet(args, init) {
-        const key = keyFromBody(init.body);
+    async function guardedGet(args, init, group) {
+        const key = keyFromBody(init.body, group);
         if (!key) return pass(args);
         const aborted = () => Boolean(init.signal?.aborted);
         let failure = null;
@@ -310,9 +328,9 @@ export function initChatGuard(api) {
      * 这次保存该不该拦。以请求体里写的「哪份聊天」为准（切走聊天后官方的上下文已经指向别处，不能靠它）；
      * 请求体认不出来（比如开了请求压缩，是二进制）时宁可多拦：只要还有聊天带着标记就拦。
      */
-    function shouldBlockSave(init) {
+    function shouldBlockSave(init, group) {
         if (marks.size === 0) return false;
-        const target = keyFromBody(init.body);
+        const target = keyFromBody(init.body, group);
         return target ? marks.has(target) : true;
     }
 
@@ -324,11 +342,11 @@ export function initChatGuard(api) {
         } catch {
             kind = null;
         }
-        if (kind === 'get') return guardedGet(arguments, init);
-        if (kind === 'save') {
+        if (kind === 'get' || kind === 'group-get') return guardedGet(arguments, init, kind === 'group-get');
+        if (kind === 'save' || kind === 'group-save') {
             let block = false;
             try {
-                block = shouldBlockSave(init);
+                block = shouldBlockSave(init, kind === 'group-save');
             } catch (error) {
                 console.warn(LOG, 'chat guard check failed', error);
             }

@@ -1,9 +1,13 @@
-// Madeleine · 设置：读写 extension_settings.madeleine，扩展面板里的折叠栏，以及三项小功能的启动。
-// 三项功能各自 try/catch，互不依赖；任何一项出错只 console.warn，不影响别的，也不影响「按角色找聊天」。
+// Madeleine · 设置：读写 extension_settings.madeleine，扩展面板里的折叠栏，以及各项小功能的启动。
+// 各项功能各自 try/catch，互不依赖；任何一项出错只 console.warn，不影响别的，也不影响「按角色找聊天」。
 
 import { initProfilePreset } from './profile-preset.js';
 import { initReloadToast } from './reload-toast.js';
 import { initChatGuard } from './chat-guard.js';
+import { initDirectOpen } from './direct-open.js';
+import { initNoAutoKeyboard } from './no-auto-keyboard.js';
+import { initSteadyEdit } from './steady-edit.js';
+import { initSteadyJump } from './steady-jump.js';
 
 const LOG = '[Madeleine]';
 const KEY = 'madeleine';
@@ -11,6 +15,11 @@ const KEY = 'madeleine';
 /** 所有界面文案集中在这里，方便整体替换。 */
 export const TEXT = {
     drawerTitle: 'Madeleine',
+    groups: {
+        chats: '存档保护与打开',
+        presets: '配置与预设',
+        mobile: '输入、编辑与跳转',
+    },
     switches: {
         profileNoPreset: {
             label: '切换连接配置时不换预设',
@@ -22,9 +31,30 @@ export const TEXT = {
         },
         chatGuard: {
             label: '防止聊天被开场白覆盖',
-            hint: '网络波动导致读取聊天失败时自动重试；仍失败则暂停保存，防止原记录被开场白覆盖。',
+            hint: '网络波动导致读取聊天失败时自动重试；仍失败则暂停保存，防止单人或群聊的原记录被覆盖。',
+        },
+        directOpen: {
+            label: '直接打开点选的聊天存档',
+            hint: '点「最近聊天」或按角色存档时直达那一份，不用先等上次的聊天加载一遍（群聊保持原样）。',
+        },
+        noAutoKeyboard: {
+            label: '不自动弹出手机软键盘',
+            hint: '仅手机生效。进入聊天、打开「管理聊天文件」、用命令跳转楼层时不自动弹键盘，轻点输入框才弹出。',
+        },
+        steadyEdit: {
+            label: '编辑楼层时画面不乱跳',
+            hint: '仅手机生效。编辑消息、收放键盘、保存或取消时稳住画面，不让正在改的那一楼被顶走；手动滑动时不争抢。',
+        },
+        steadyJump: {
+            label: '跳转楼层后停在目标楼',
+            hint: '用 /chat-jump 跳转时，滑到半路被打断的话，把画面补到目标楼。',
         },
     },
+    directOpening: '正在打开…',
+    directMissing: '没有找到这份聊天，可能已改名或删除',
+    directBusy: '酒馆正在生成或保存，等它停下来再点一次',
+    directNoCharacter: '找不到这个角色，可能刚被删掉或改了名。',
+    directFailed: '没能打开这份聊天，请再试一次',
     profileStripped: (n) => `已解绑 ${n} 份连接配置里的预设（关闭此开关可恢复）`,
     profileNothingToStrip: '已开启：今后切换或保存连接配置不会改动当前预设',
     profileRestored: (n) => `已恢复 ${n} 份连接配置的预设`,
@@ -37,12 +67,23 @@ export const TEXT = {
     guardBlockedReason: 'Madeleine 暂停了这份聊天的保存：它刚才没有读出来，现在保存会把原记录覆盖掉。',
 };
 
-const SWITCH_KEYS = ['profileNoPreset', 'quietReloadToast', 'chatGuard'];
+/** 设置栏的三组，单层全部展开；每组上面一行小标题 */
+const GROUPS = [
+    { id: 'chats', keys: ['chatGuard', 'directOpen'] },
+    { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast'] },
+    { id: 'mobile', keys: ['noAutoKeyboard', 'steadyEdit', 'steadyJump'] },
+];
+
+const SWITCH_KEYS = GROUPS.flatMap(g => g.keys);
 
 const DEFAULTS = {
+    chatGuard: true,
+    directOpen: true,
     profileNoPreset: false,
     quietReloadToast: true,
-    chatGuard: true,
+    noAutoKeyboard: true,
+    steadyEdit: true,
+    steadyJump: true,
 };
 
 const ctx = () => SillyTavern.getContext();
@@ -68,8 +109,24 @@ export function saveSettings() {
 /** 各功能登记的「开关被用户拨动」回调 */
 const toggleHandlers = {};
 
-/** 交给三项功能用的小接口：它们不直接 import 本文件。 */
+/** 「是不是手机」用酒馆官方的判断（getContext().isMobile，按浏览器标识认手机和平板）；只问一次。 */
+let mobile = null;
+function isMobile() {
+    if (mobile === null) {
+        try {
+            const fn = ctx().isMobile;
+            mobile = typeof fn === 'function' ? fn() === true : false;
+        } catch (error) {
+            console.warn(LOG, 'isMobile unavailable', error);
+            mobile = false;
+        }
+    }
+    return mobile;
+}
+
+/** 交给各项功能用的小接口：它们不直接 import 本文件。 */
 const api = {
+    isMobile,
     TEXT,
     LOG,
     ctx,
@@ -109,20 +166,26 @@ function mountPanel() {
     header.append(el('b', '', TEXT.drawerTitle), el('div', 'inline-drawer-icon fa-solid fa-circle-chevron-down down'));
     const content = el('div', 'inline-drawer-content');
 
-    for (const key of SWITCH_KEYS) {
-        const row = el('div', 'madeleine-setting');
-        row.dataset.key = key;
-        const id = `madeleine_setting_${key}`;
-        const label = el('label', 'checkbox_label');
-        label.htmlFor = id;
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.id = id;
-        input.checked = s[key] === true;
-        input.addEventListener('change', () => onSwitchChanged(key, input.checked));
-        label.append(input, el('span', 'madeleine-setting-label', TEXT.switches[key].label));
-        row.append(label, el('small', 'madeleine-setting-hint', TEXT.switches[key].hint));
-        content.append(row);
+    for (const group of GROUPS) {
+        const box = el('div', 'madeleine-setting-group');
+        box.dataset.group = group.id;
+        box.append(el('div', 'madeleine-setting-group-title', TEXT.groups[group.id]));
+        for (const key of group.keys) {
+            const row = el('div', 'madeleine-setting');
+            row.dataset.key = key;
+            const id = `madeleine_setting_${key}`;
+            const label = el('label', 'checkbox_label');
+            label.htmlFor = id;
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.id = id;
+            input.checked = s[key] === true;
+            input.addEventListener('change', () => onSwitchChanged(key, input.checked));
+            label.append(input, el('span', 'madeleine-setting-label', TEXT.switches[key].label));
+            row.append(label, el('small', 'madeleine-setting-hint', TEXT.switches[key].hint));
+            box.append(row);
+        }
+        content.append(box);
     }
 
     drawer.append(header, content);
@@ -130,23 +193,35 @@ function mountPanel() {
     host.append(wrap);
 }
 
-/** index.js 只调这一个。 */
+/**
+ * index.js 只调这一个。
+ * @returns {{ directOpen: object|null }} 交还给 index.js 用的东西：「直接打开」的入口（没起来就是 null）
+ */
 export function initExtras() {
+    const handles = { directOpen: null };
     try {
         getSettings();
     } catch (error) {
         console.warn(LOG, 'settings unavailable', error);
-        return;
+        return handles;
     }
     const features = [
         ['profileNoPreset', initProfilePreset],
         ['quietReloadToast', initReloadToast],
         ['chatGuard', initChatGuard],
+        ['directOpen', initDirectOpen],
+        ['noAutoKeyboard', initNoAutoKeyboard],
+        ['steadyEdit', initSteadyEdit],
+        ['steadyJump', initSteadyJump],
     ];
     for (const [key, init] of features) {
         try {
-            const handler = init(api);
-            if (typeof handler === 'function') toggleHandlers[key] = handler;
+            const result = init(api);
+            if (typeof result === 'function') toggleHandlers[key] = result;
+            else if (result && typeof result === 'object') {
+                if (typeof result.onToggle === 'function') toggleHandlers[key] = result.onToggle;
+                if (key in handles) handles[key] = result;
+            }
         } catch (error) {
             console.warn(LOG, `${key} init failed`, error);
         }
@@ -156,4 +231,5 @@ export function initExtras() {
     } catch (error) {
         console.warn(LOG, 'settings panel failed', error);
     }
+    return handles;
 }

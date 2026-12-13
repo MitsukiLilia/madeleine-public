@@ -1,4 +1,4 @@
-// Madeleine v0.1.0 — 在酒馆欢迎页上按角色找回旧聊天。
+// Madeleine — 在酒馆欢迎页上按角色找回旧聊天。
 // 只读：不改、不删、不新建聊天文件（「开新聊天」走酒馆原生函数）。
 // 所有用户内容（角色名、存档名、最后一句）都用 textContent 插入。
 
@@ -21,6 +21,8 @@ const ctx = () => SillyTavern.getContext();
 /** 酒馆 script.js / group-chats.js 的模块命名空间（context 上没有的几个函数从这里取，取不到就降级） */
 let coreNs = null;
 let groupNs = null;
+/** src/settings.js 交回来的东西（目前只有「直接打开」的入口）；没加载成就是 null */
+let extras = null;
 
 const state = {
     tab: readTab(),
@@ -1030,7 +1032,21 @@ async function openChat(entity, fileId, itemEl) {
     setOpening(itemEl, true);
     try {
         if (isGenerating()) ctx().stopGeneration();
+        // 单角色存档：「直接打开」开着就走直达（只读一遍）；关着、或那边没起来，走下面原来的两步
+        const direct = !entity.group && extras?.directOpen?.enabled?.() ? extras.directOpen : null;
+        if (direct) {
+            const result = await direct.open(entity.avatar, fileId);
+            if (result.ok || result.switched) closeSheet({ silent: true });
+            if (!result.ok) {
+                // 原因已经由直达那边提示过；没找到文件的，让下次打开面板时重新读列表
+                if (result.reason === 'missing') invalidateAvatar(entity.avatar);
+                setOpening(itemEl, false);
+            }
+            return;
+        }
         await selectEntity(entity);
+        // 没切成（酒馆正在保存或生成时官方会放弃切换）就停在这里：再往下会把这份存档名记到别的角色名下
+        if (!isEntitySelected(entity)) throw new Error('entity not selected');
         const c = ctx();
         if (c.getCurrentChatId() !== fileId) {
             if (entity.group) await c.openGroupChat(entity.group, fileId);
@@ -1165,11 +1181,11 @@ async function init() {
         console.warn(LOG, 'group-chats.js namespace unavailable', error);
     }
     bindEvents();
-    import('./src/settings.js').then(m => m.initExtras()).catch(error => console.warn(LOG, 'extras unavailable', error)); // v0.3 的设置栏和三项小功能
+    import('./src/settings.js').then((m) => { extras = m.initExtras() || null; }).catch(error => console.warn(LOG, 'extras unavailable', error)); // 设置栏和各项小功能
     // 扩展可能在 APP_READY 之后才加载完：此刻已经在欢迎页就直接挂
     const id = ctx().getCurrentChatId();
     if (id === undefined || id === null) startObserver();
-    console.log(LOG, 'v0.3.0 loaded');
+    console.log(LOG, 'v0.4.0 loaded');
 }
 
 void init();
