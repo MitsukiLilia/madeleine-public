@@ -7,6 +7,7 @@ const TAB_KEY = 'madeleine:tab';
 const BATCH_SIZE = 5;
 const HIT_LIMIT = 30;
 const TOOLS_THRESHOLD = 10;
+const WALL_LIMIT = 9;          // 墙上先摆最近聊过的几个，其余点「更多」
 const TABS = ['chars', 'groups', 'recent'];
 
 const ICONS = {
@@ -43,6 +44,8 @@ const state = {
     hideShort: false,
     busy: false,
     lastActive: null,
+    /** 「更多」展开了没有（按页签记，只在本次页面里） */
+    expanded: { chars: false, groups: false },
 };
 
 // ---------- 小工具 ----------
@@ -307,6 +310,33 @@ function sortedCharacters() {
         });
 }
 
+/** 聊过的才上墙：最近聊天时间为 0 的（从没聊过），或者已经数出来存档是 0 的，不摆。搜索时仍然找得到。 */
+function hasChatted(ch) {
+    if (!lastChatValue(ch?.date_last_chat)) return false;
+    return state.counts.get(ch.avatar) !== 0;
+}
+
+function groupHasChatted(g) {
+    return Boolean(lastChatValue(g?.date_last_chat)) || (Array.isArray(g?.chats) && g.chats.length > 0);
+}
+
+/** 墙＋「更多」按钮 */
+function limitedWall(items, kind, toCard) {
+    const frag = document.createDocumentFragment();
+    const open = state.expanded[kind];
+    const shown = open ? items : items.slice(0, WALL_LIMIT);
+    frag.append(wall(shown.map(toCard)));
+    if (items.length > WALL_LIMIT) {
+        const rest = items.length - WALL_LIMIT;
+        const btn = el('button', 'madeleine-more', open ? '收起' : `更多（还有 ${rest} 个）`);
+        btn.type = 'button';
+        btn.dataset.kind = kind;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        frag.append(btn);
+    }
+    return frag;
+}
+
 function sortedGroups() {
     return [...getGroups()].filter(g => g && g.id).sort((a, b) => {
         const da = lastChatValue(a.date_last_chat);
@@ -322,7 +352,7 @@ function sortedGroups() {
 
 async function runCounts() {
     const token = state.mountToken;
-    const pending = sortedCharacters().map(x => x.ch.avatar).filter(a => !state.counts.has(a));
+    const pending = sortedCharacters().filter(x => lastChatValue(x.ch.date_last_chat)).map(x => x.ch.avatar).filter(a => !state.counts.has(a));
     for (let i = 0; i < pending.length; i += BATCH_SIZE) {
         if (token !== state.mountToken || !state.root) return;
         const batch = pending.slice(i, i + BATCH_SIZE).filter(a => !state.counts.has(a));
@@ -607,11 +637,12 @@ function renderResults() {
     if (tab === 'chars') {
         const chars = sortedCharacters();
         if (!q) {
-            if (!chars.length) {
-                results.append(el('div', 'madeleine-empty', '还没有角色卡。'));
+            const chatted = chars.filter(x => hasChatted(x.ch));
+            if (!chatted.length) {
+                results.append(el('div', 'madeleine-empty', chars.length ? '还没有聊过天的角色。在上面搜角色名，可以找到全部角色卡。' : '还没有角色卡。'));
                 return;
             }
-            results.append(wall(chars.map((x, i) => charCard(x.ch, x.index, i))));
+            results.append(limitedWall(chatted, 'chars', (x, i) => charCard(x.ch, x.index, i)));
             return;
         }
         const matched = chars.filter(x => String(x.ch.name || '').toLowerCase().includes(q));
@@ -637,7 +668,12 @@ function renderResults() {
     if (tab === 'groups') {
         const groups = sortedGroups();
         if (!q) {
-            results.append(wall(groups.map((g, i) => groupCard(g, i))));
+            const chatted = groups.filter(groupHasChatted);
+            if (!chatted.length) {
+                results.append(el('div', 'madeleine-empty', '还没有聊过天的群聊。'));
+                return;
+            }
+            results.append(limitedWall(chatted, 'groups', (g, i) => groupCard(g, i)));
             return;
         }
         const chars = getCharacters();
@@ -707,6 +743,15 @@ function hitList(hits) {
 function onRootClick(e) {
     const target = e.target instanceof Element ? e.target : null;
     if (!target) return;
+    const more = target.closest('.madeleine-more');
+    if (more instanceof HTMLElement) {
+        const kind = more.dataset.kind === 'groups' ? 'groups' : 'chars';
+        const wasOpen = state.expanded[kind];
+        state.expanded[kind] = !wasOpen;
+        renderResults();
+        if (wasOpen) state.root?.querySelector('.madeleine-wall')?.scrollIntoView({ block: 'nearest' });
+        return;
+    }
     const hit = target.closest('.madeleine-hit');
     if (hit instanceof HTMLElement) {
         const isGroup = hit.dataset.isGroup === 'true';

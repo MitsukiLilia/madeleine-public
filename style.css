@@ -253,6 +253,24 @@
     }
 }
 
+.madeleine-more {
+    display: block;
+    margin: 0.7em auto 0.1em;
+    padding: 0.45em 1.4em;
+    border: 1px solid var(--madeleine-search-border);
+    border-radius: 999px;
+    background: var(--madeleine-tabs-bg);
+    color: var(--madeleine-tab-text);
+    font: inherit;
+    font-size: 0.92em;
+    cursor: pointer;
+}
+
+.madeleine-more:focus-visible {
+    outline: 2px solid var(--madeleine-accent);
+    outline-offset: 2px;
+}
+
 .madeleine-card {
     position: relative;
     display: flex;
