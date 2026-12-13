@@ -232,6 +232,13 @@
     gap: 0.6em;
 }
 
+/* 窄容器（手机）固定一排三格：很多手机报给网页的宽度只有 360 左右，按最小卡宽自动排会掉成两格 */
+@container madeleine (max-width: 639px) {
+    .madeleine-wall {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 @container madeleine (min-width: 640px) {
     .madeleine-wall {
         grid-template-columns: repeat(auto-fill, minmax(var(--madeleine-card-min-mid), 1fr));
