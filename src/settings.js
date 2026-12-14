@@ -9,6 +9,9 @@ import { initNoAutoKeyboard } from './no-auto-keyboard.js';
 import { initSteadyEdit } from './steady-edit.js';
 import { initSteadyJump } from './steady-jump.js';
 import { initLightChat } from './light-chat.js';
+import { initPromptsFirst } from './prompts-first.js';
+import { initWiQuickOpen } from './wi-quick-open.js';
+import { initWiReplace } from './wi-replace.js';
 
 const LOG = '[Madeleine]';
 const KEY = 'madeleine';
@@ -21,6 +24,7 @@ export const TEXT = {
         presets: '配置与预设',
         mobile: '输入、编辑与跳转',
         ui: '界面与流畅度',
+        world: '世界书',
     },
     switches: {
         welcomeWall: {
@@ -59,6 +63,18 @@ export const TEXT = {
             label: '长聊天与切换美化提速',
             hint: '远离屏幕的楼层暂缓画面排版，滑到附近前自动恢复；楼层与上下文完整保留，长聊天滑动和打字也更轻快。',
         },
+        promptsFirst: {
+            label: '预设提示词列表排在前面',
+            hint: '对话补全预设面板里，把提示词列表提到采样参数前面，少滑一大段（采样参数仍在列表下方）。',
+        },
+        wiQuickOpen: {
+            label: '世界书条目点开更快',
+            hint: '去掉展开与收起动画，点开立现，减轻同时展开多条时的卡顿。',
+        },
+        wiReplace: {
+            label: '世界书查找替换',
+            hint: '在条目列表上方增加查找替换栏（默认收起），可预览命中并整本替换，替换后可撤销一次。',
+        },
     },
     directOpening: '正在打开…',
     directMissing: '没有找到这份聊天，可能已改名或删除',
@@ -77,12 +93,13 @@ export const TEXT = {
     guardBlockedReason: 'Madeleine 暂停了这份聊天的保存：它刚才没有读出来，现在保存会把原记录覆盖掉。',
 };
 
-/** 设置栏的四组，单层全部展开；每组上面一行小标题 */
+/** 设置栏的五组，单层全部展开；每组上面一行小标题 */
 const GROUPS = [
     { id: 'chats', keys: ['welcomeWall', 'chatGuard', 'directOpen'] },
-    { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast'] },
+    { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst'] },
     { id: 'mobile', keys: ['noAutoKeyboard', 'steadyEdit', 'steadyJump'] },
     { id: 'ui', keys: ['lightChat'] },
+    { id: 'world', keys: ['wiQuickOpen', 'wiReplace'] },
 ];
 
 const SWITCH_KEYS = GROUPS.flatMap(g => g.keys);
@@ -97,6 +114,9 @@ const DEFAULTS = {
     steadyEdit: true,
     steadyJump: true,
     lightChat: true,
+    promptsFirst: false,
+    wiQuickOpen: true,
+    wiReplace: true,
 };
 
 const ctx = () => SillyTavern.getContext();
@@ -231,6 +251,9 @@ export function initExtras(external = {}) {
         ['steadyEdit', initSteadyEdit],
         ['steadyJump', initSteadyJump],
         ['lightChat', initLightChat],
+        ['promptsFirst', initPromptsFirst],
+        ['wiQuickOpen', initWiQuickOpen],
+        ['wiReplace', initWiReplace],
     ];
     for (const [key, init] of features) {
         try {

@@ -886,3 +886,256 @@
         flex-shrink: 0;
     }
 }
+
+/* ---------- v0.6：预设提示词列表排在前面 ---------- */
+
+/* 只在对话补全的设置块显示着时生效：切到别的 API 类型时官方把这几块写成内联的 display: none，下面的规则就都不匹配。
+   做法：让采样区、高级设置区这几层不产生自己的盒子，它们的子块直接参与最外层的排序；
+   预设选择那排仍在最前，流式那一行第二，提示词列表第三，其余保持原来的先后。 */
+#ai_response_configuration.madeleine-prompts-first:has(> #advanced-ai-config-block > #openai_settings:not([style*="display: none"])) > #respective-presets-block {
+    order: -3;
+}
+
+#ai_response_configuration.madeleine-prompts-first:has(> #advanced-ai-config-block > #openai_settings:not([style*="display: none"])) > #respective-ranges-and-temps,
+#ai_response_configuration.madeleine-prompts-first:has(> #advanced-ai-config-block > #openai_settings:not([style*="display: none"])) > #advanced-ai-config-block,
+#ai_response_configuration.madeleine-prompts-first #range_block_openai:not([style*="display: none"]),
+#ai_response_configuration.madeleine-prompts-first #openai_settings:not([style*="display: none"]) {
+    display: contents !important;
+}
+
+#ai_response_configuration.madeleine-prompts-first #range_block_openai:not([style*="display: none"]) > *,
+#ai_response_configuration.madeleine-prompts-first #openai_settings:not([style*="display: none"]) > * {
+    flex: 0 0 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+#ai_response_configuration.madeleine-prompts-first #range_block_openai:not([style*="display: none"]) > .range-block:has(> label[for="stream_toggle"]) {
+    order: -2;
+}
+
+#ai_response_configuration.madeleine-prompts-first #openai_settings:not([style*="display: none"]) > .range-block:has(> #completion_prompt_manager) {
+    order: -1;
+}
+
+/* ---------- v0.6：世界书条目点开更快 ---------- */
+
+/* 展开时一个很短的淡入，只动透明度 */
+@keyframes madeleine-wi-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #world_popup_entries_list .inline-drawer-content.madeleine-wi-fade {
+        animation: madeleine-wi-fade-in 90ms ease-out;
+    }
+}
+
+/* ---------- v0.6：世界书查找替换 ---------- */
+
+.madeleine-wir {
+    margin: 6px 0;
+    padding: 2px 8px;
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
+    border-radius: 6px;
+    color: var(--SmartThemeBodyColor, inherit);
+    text-shadow: none;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.madeleine-wir *,
+.madeleine-wir-confirm * {
+    text-shadow: none;
+}
+
+.madeleine-wir[hidden],
+.madeleine-wir [hidden] {
+    display: none !important;
+}
+
+.madeleine-wir-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.madeleine-wir-arrow {
+    width: 1em;
+    font-size: 0.8em;
+    opacity: 0.6;
+    text-align: center;
+}
+
+.madeleine-wir-title {
+    flex: 1 1 auto;
+    font-size: 0.9em;
+    opacity: 0.8;
+}
+
+.madeleine-wir-undo-tag {
+    flex: 0 0 auto;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-size: 0.8em;
+    font-weight: 700;
+}
+
+.madeleine-wir-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px 0 8px;
+}
+
+.madeleine-wir-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.madeleine-wir-field-label {
+    flex: 0 0 4em;
+    font-size: 0.9em;
+}
+
+.madeleine-wir input.madeleine-wir-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: max(16px, 1em);
+}
+
+.madeleine-wir-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    font-size: 0.9em;
+}
+
+.madeleine-wir-scope-label {
+    opacity: 0.6;
+}
+
+.madeleine-wir-check {
+    margin: 0;
+}
+
+.madeleine-wir-note,
+.madeleine-wir-undo-note,
+.madeleine-wir-rest {
+    opacity: 0.65;
+}
+
+.madeleine-wir-actions,
+.madeleine-wir-undo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.madeleine-wir .madeleine-wir-btn {
+    margin: 0;
+    width: auto;
+    white-space: nowrap;
+}
+
+.madeleine-wir .madeleine-wir-btn.disabled {
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: none;
+}
+
+.madeleine-wir-count {
+    font-weight: 700;
+}
+
+.madeleine-wir-samples {
+    margin: 4px 0;
+    padding: 0;
+    list-style: none;
+}
+
+.madeleine-wir-sample {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 0;
+    min-width: 0;
+    font-size: 0.9em;
+}
+
+.madeleine-wir-tag {
+    flex: 0 0 auto;
+    padding: 0 4px;
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
+    border-radius: 4px;
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+.madeleine-wir-sample-name {
+    flex: 0 1 auto;
+    max-width: 35%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    opacity: 0.7;
+}
+
+.madeleine-wir-sample-text {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* 命中词：底色取正文颜色的四分之一浓度，深浅主题下都和文字本身有反差 */
+.madeleine-wir-mark {
+    padding: 0 1px;
+    border-radius: 2px;
+    background-color: color-mix(in srgb, var(--SmartThemeBodyColor, currentColor) 25%, transparent);
+    color: inherit;
+    font-weight: 700;
+}
+
+/* 确认框 */
+.madeleine-wir-confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-wir-confirm h3 {
+    margin: 0;
+    text-align: center;
+}
+
+.madeleine-wir-confirm-delete {
+    padding: 4px 8px;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+    font-weight: 700;
+}
+
+.madeleine-wir-confirm-warn {
+    font-weight: 700;
+}
+
+/* 展开着、又离屏幕远的条目暂缓排版：占位高度是它进入暂缓前一刻量的整条高度。打印时不生效；里面有焦点时不算 */
+@media not print {
+    #world_popup_entries_list > .world_entry.madeleine-wi-rest:not(:focus-within) {
+        content-visibility: auto;
+        contain-intrinsic-height: var(--madeleine-wi-h, auto);
+    }
+}
