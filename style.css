@@ -1,11 +1,12 @@
 /* =====================================================================
- * Madeleine v0.1.0 · 样式
+ * Madeleine · 样式
  *
  * 给主题作者：下面这一块就是全部的装修口子。
- * - 默认值写在 :where(:root) 上（优先级为 0），主题在 :root、body 或任何
- *   更具体的选择器里重新赋值就会覆盖，不需要 !important。
- * - 默认是一套自带底板的「浅纸色底 + 深色字」，不读酒馆的 --SmartTheme* 变量，
- *   所以不管酒馆主题是深是浅，默认态的字都清楚。
+ * - 默认值写在 :where(:root) 上（优先级为 0），主题在 :root 或 body 上重新赋值就会覆盖，不需要 !important。
+ * - v0.7 起，默认的样子是「不带自己的颜色、跟着酒馆主题走」（透明底、继承字色、原生按钮和输入框的观感）。
+ *   下面这些变量和它们的默认值是「经典样式」（浅纸色底板＋深色字）用的：
+ *   页签／角色墙／存档面板三块里，哪一块的颜色变量被主题改过，哪一块就回到经典样式并用主题给的值；
+ *   一个都没改的那一块用跟主题走的样子（规则在本文件「v0.7」一节）。
  * - DOM 结构和类名见 README「主题口子」一节，小版本内不改。
  * ===================================================================== */
 
@@ -790,6 +791,312 @@
     margin-left: auto;
     color: var(--madeleine-row-accent);
     font-weight: 700;
+}
+
+/* =====================================================================
+ * v0.7：跟着主题走的默认样子
+ *
+ * 上面的规则是「经典样式」（自带浅纸色底板的那一套），一个字没动。
+ * 下面三块各包在一层 @container style(...) 里：这一块用到的颜色变量全都还是文件开头的默认值
+ * （也就是主题没有装扮这一块）时才生效，把这一块换成不带自己颜色、跟主题走的样子。
+ * 主题只要改了其中任何一个变量，这一块整块不生效，照旧是经典样式加主题给的值。
+ * 不支持样式查询的浏览器里三块都不生效，看到的是经典样式。
+ *
+ * --madeleine-native-* 不是给主题用的接口：它们由脚本读酒馆原生按钮（.menu_button）和
+ * 输入框（.text_pole）在当前主题下的样子后写在插件根节点上，读不到时用逗号后面的后备值。
+ * ===================================================================== */
+
+/* 页签里的两份文字：经典样式用整段的那一份（和以前的排版逐像素相同）；新样子用另一份，它的字写在属性里、由下面的规则画出来 */
+.madeleine-tab-split {
+    display: none;
+}
+
+/* —— 页签 —— */
+@container style(--madeleine-tabs-bg: #efe6d8) and style(--madeleine-tab-text: #3d3128) and style(--madeleine-tab-active-bg: #9a4a2a) and style(--madeleine-tab-active-text: #ffffff) and style(--madeleine-accent: #9a4a2a) {
+    .madeleine-tabs {
+        gap: 0;
+        padding: 0;
+        max-width: none;
+        border-radius: 0;
+        background: transparent;
+        color: inherit;
+        font-size: var(--mainFontSize, 1rem);
+    }
+
+    .madeleine-tab {
+        min-height: 44px;
+        padding: 0 0.2em;
+        border-radius: 0;
+        background: transparent;
+        color: color-mix(in srgb, currentColor 80%, transparent);
+        font-weight: inherit;
+        text-align: center;
+    }
+
+    .madeleine-tab.is-active,
+    .madeleine-tab[aria-selected="true"] {
+        background: transparent;
+        color: inherit;
+    }
+
+    .madeleine-tab-plain {
+        display: none;
+    }
+
+    .madeleine-tab-split {
+        display: inline-block;
+        position: relative;
+        max-width: 100%;
+        padding: 0.4em 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+    }
+
+    /* 选中：文字正下方一条细线，和文字一样宽 */
+    .madeleine-tab.is-active .madeleine-tab-split::after,
+    .madeleine-tab[aria-selected="true"] .madeleine-tab-split::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 1px;
+        background: currentColor;
+    }
+
+    .madeleine-tab-split::before {
+        content: attr(data-label);
+        white-space: pre;
+    }
+
+    .madeleine-tab-count {
+        font-size: 0.82em;
+    }
+
+    .madeleine-tab-count::before {
+        content: attr(data-count);
+    }
+
+    .madeleine-tab:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: -2px;
+    }
+}
+
+/* —— 角色墙、群聊墙、搜索结果 —— */
+@container style(--madeleine-surface-bg: #f8f2e8) and style(--madeleine-surface-text: #3d3128) and style(--madeleine-card-bg: #fffdf8) and style(--madeleine-card-text: #2b221c) and style(--madeleine-card-border: #e0d3bf) and style(--madeleine-card-radius: 12px) and style(--madeleine-card-media-bg: #eadfce) and style(--madeleine-name-bg: #fffdf8) and style(--madeleine-name-text: #2b221c) and style(--madeleine-search-bg: #fffdf8) and style(--madeleine-search-text: #2b221c) and style(--madeleine-search-placeholder: #7a6a5c) and style(--madeleine-search-border: #d9cbb6) and style(--madeleine-badge-bg: #2b221c) and style(--madeleine-badge-text: #fffdf8) and style(--madeleine-row-bg: #fffdf8) and style(--madeleine-row-text: #2b221c) and style(--madeleine-tabs-bg: #efe6d8) and style(--madeleine-accent: #9a4a2a) {
+    .madeleine-view {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: inherit;
+        font-size: var(--mainFontSize, 1rem);
+    }
+
+    .madeleine-search {
+        min-height: 40px;
+        border: var(--madeleine-native-input-border, 1px solid var(--SmartThemeBorderColor, currentColor));
+        border-radius: var(--madeleine-native-input-radius, 5px);
+        background: var(--madeleine-native-input-bg, var(--black30a, transparent));
+        color: var(--madeleine-native-input-placeholder, var(--SmartThemeBodyColor, inherit));
+    }
+
+    .madeleine-search-input {
+        color: var(--madeleine-native-input-text, var(--SmartThemeBodyColor, inherit)) !important;
+    }
+
+    .madeleine-search-input::placeholder {
+        color: var(--madeleine-native-input-placeholder, var(--SmartThemeBodyColor, inherit));
+    }
+
+    .madeleine-section-title,
+    .madeleine-empty {
+        color: inherit;
+    }
+
+    .madeleine-card {
+        overflow: visible;
+        border: 0;
+        border-radius: var(--madeleine-native-btn-radius, 5px);
+        background: transparent;
+        color: inherit;
+        box-shadow: none;
+    }
+
+    .madeleine-card-media {
+        border-radius: var(--madeleine-native-btn-radius, 5px);
+        background: color-mix(in srgb, currentColor 12%, transparent);
+    }
+
+    .madeleine-card-media::before {
+        color: inherit;
+    }
+
+    .madeleine-card-name {
+        padding: 0.35em 0.1em 0.1em;
+        background: transparent;
+        color: inherit;
+        font-weight: 400;
+    }
+
+    /* 角标压在图上：自带半透明深底和浅字，不跟主题 */
+    .madeleine-card-badge {
+        background: rgba(0, 0, 0, 0.62);
+        color: #ffffff;
+    }
+
+    .madeleine-more {
+        min-height: 40px;
+        padding: 0 0.9em;
+        border: var(--madeleine-native-btn-border, 1px solid var(--SmartThemeBorderColor, currentColor));
+        border-radius: var(--madeleine-native-btn-radius, 5px);
+        background: var(--madeleine-native-btn-bg, var(--SmartThemeBlurTintColor, transparent));
+        color: var(--madeleine-native-btn-text, var(--SmartThemeBodyColor, inherit));
+        font-weight: 400;
+    }
+
+    .madeleine-card:focus-visible,
+    .madeleine-hit:focus-visible,
+    .madeleine-more:focus-visible {
+        outline-color: currentColor;
+    }
+
+    .madeleine-hits {
+        gap: 0;
+    }
+
+    .madeleine-hit {
+        padding-left: 0.1em;
+        padding-right: 0.1em;
+        border: 0;
+        border-bottom: 1px solid var(--SmartThemeBorderColor, currentColor);
+        border-radius: 0;
+        background: transparent;
+        color: inherit;
+    }
+
+    .madeleine-hit-owner,
+    .madeleine-hit-status {
+        color: color-mix(in srgb, currentColor 85%, transparent);
+    }
+}
+
+/* —— 存档面板 —— */
+@container style(--madeleine-panel-bg: #fbf6ee) and style(--madeleine-panel-text: #2b221c) and style(--madeleine-panel-radius: 16px) and style(--madeleine-row-bg: #fffdf8) and style(--madeleine-row-text: #2b221c) and style(--madeleine-row-muted: #6b5a4b) and style(--madeleine-row-border: #e6dac8) and style(--madeleine-row-accent: #9a4a2a) and style(--madeleine-tabs-bg: #efe6d8) and style(--madeleine-tab-text: #3d3128) and style(--madeleine-tab-active-bg: #9a4a2a) and style(--madeleine-tab-active-text: #ffffff) and style(--madeleine-accent: #9a4a2a) and style(--madeleine-accent-text: #ffffff) {
+    .madeleine-sheet {
+        border: 1px solid var(--SmartThemeBorderColor, transparent);
+        border-bottom: 0;
+        border-radius: 10px 10px 0 0;
+        background: var(--SmartThemeBlurTintColor, #222222);
+        color: var(--SmartThemeBodyColor, #dddddd);
+        font-size: var(--mainFontSize, 1rem);
+        backdrop-filter: blur(var(--SmartThemeBlurStrength, 10px));
+    }
+
+    @media (min-width: 700px) {
+        .madeleine-sheet {
+            border-bottom: 1px solid var(--SmartThemeBorderColor, transparent);
+            border-radius: 10px;
+        }
+    }
+
+    .madeleine-sheet-head {
+        border-bottom-color: var(--SmartThemeBorderColor, currentColor);
+    }
+
+    .madeleine-sheet-sub,
+    .madeleine-loading {
+        color: color-mix(in srgb, currentColor 85%, transparent);
+    }
+
+    .madeleine-sheet-new,
+    .madeleine-sheet-close,
+    .madeleine-first-chat,
+    .madeleine-seg-btn,
+    .madeleine-toggle {
+        min-height: 40px;
+        padding: 0 0.9em;
+        border: var(--madeleine-native-btn-border, 1px solid var(--SmartThemeBorderColor, currentColor));
+        border-radius: var(--madeleine-native-btn-radius, 5px);
+        background: var(--madeleine-native-btn-bg, var(--SmartThemeBlurTintColor, transparent));
+        color: var(--madeleine-native-btn-text, var(--SmartThemeBodyColor, inherit));
+        font-weight: 400;
+    }
+
+    .madeleine-sheet-close {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+    }
+
+    .madeleine-seg {
+        gap: 0.35em;
+        padding: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    /* 选中的排序、筛选：边框变成字色，加粗 */
+    .madeleine-seg-btn[aria-pressed="true"],
+    .madeleine-toggle[aria-pressed="true"] {
+        border-color: currentColor;
+        background: var(--madeleine-native-btn-bg, var(--SmartThemeBlurTintColor, transparent));
+        color: var(--madeleine-native-btn-text, var(--SmartThemeBodyColor, inherit));
+        font-weight: 700;
+    }
+
+    .madeleine-sheet button:focus-visible,
+    .madeleine-chat:focus-visible {
+        outline-color: currentColor;
+    }
+
+    .madeleine-sheet-body .madeleine-empty {
+        color: inherit;
+    }
+
+    .madeleine-chat-list {
+        gap: 0;
+    }
+
+    .madeleine-chat {
+        padding-left: 0.1em;
+        padding-right: 0.1em;
+        border: 0;
+        border-bottom: 1px solid var(--SmartThemeBorderColor, currentColor);
+        border-radius: 0;
+        background: transparent;
+        color: inherit;
+    }
+
+    .madeleine-chat[data-current="true"] {
+        border-color: var(--SmartThemeBorderColor, currentColor);
+    }
+
+    .madeleine-chat-title,
+    .madeleine-chat-meta,
+    .madeleine-chat-preview[data-empty="true"],
+    .madeleine-chat-status {
+        color: color-mix(in srgb, currentColor 85%, transparent);
+    }
+
+    .madeleine-chat[data-kind="renamed"] .madeleine-chat-title,
+    .madeleine-chat[data-kind="branch"] .madeleine-chat-title {
+        color: inherit;
+        font-weight: 700;
+    }
+
+    .madeleine-chat-preview {
+        color: inherit;
+    }
+
+    .madeleine-chat-current {
+        border: 1px solid currentColor;
+        border-radius: var(--madeleine-native-btn-radius, 5px);
+        background: transparent;
+        color: inherit;
+    }
 }
 
 /* ---------- v0.3：扩展面板里的设置栏、防覆盖提示 ---------- */

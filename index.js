@@ -552,6 +552,8 @@ function mount(panel) {
 
     renderTabs();
     applyTab();
+    applyNativeLook();
+    watchNativeLook();
     void runCounts();
 }
 
@@ -561,6 +563,7 @@ function unmount() {
     clearTimeout(state.searchTimer);
     closeSheet({ silent: true });
     if (state.panel) state.panel.classList.remove('madeleine-hide-recent');
+    stopWatchingNativeLook();
     state.root?.remove();
     state.root = null;
     state.panel = null;
@@ -615,18 +618,111 @@ function renderTabs() {
     const groupCount = getGroups().length;
     const defs = [
         { id: 'chars', label: '按角色' },
-        groupCount ? { id: 'groups', label: `群聊 (${groupCount})` } : null,
+        groupCount ? { id: 'groups', label: '群聊', count: groupCount } : null,
         { id: 'recent', label: '最近' },
     ].filter(Boolean);
     if (state.tab === 'groups' && !groupCount) state.tab = 'chars';
     tabs.textContent = '';
     for (const d of defs) {
-        const b = el('button', 'madeleine-tab', d.label);
+        const full = d.count ? `${d.label} (${d.count})` : d.label;
+        const b = el('button', 'madeleine-tab');
         b.type = 'button';
         b.dataset.tab = d.id;
         b.setAttribute('role', 'tab');
+        b.setAttribute('aria-label', full);
+        // 两份文字，样式决定显示哪一份：整段的给经典样式（和以前的排版完全一样）；
+        // 另一份给跟主题走的样子（数字单独一截，好让它小一号；下划线和文字一样宽）。
+        // 第二份的字放在属性里、由样式画出来，这样按钮的 textContent 仍然只有一份。
+        const split = el('span', 'madeleine-tab-split');
+        split.dataset.label = d.count ? `${d.label} ` : d.label;
+        split.setAttribute('aria-hidden', 'true');
+        if (d.count) {
+            const count = el('span', 'madeleine-tab-count');
+            count.dataset.count = `(${d.count})`;
+            split.append(count);
+        }
+        b.append(el('span', 'madeleine-tab-plain', full), split);
         tabs.append(b);
     }
+}
+
+/**
+ * 读酒馆原生按钮和输入框在当前主题下的样子，写成插件根节点（和存档面板）上的几个内部变量，
+ * 让「更多」、排序这些按钮和搜索框看起来和主题里的原生控件一样。
+ * 主题常常直接改 .menu_button、.text_pole 的选择器而不是改变量，所以只能量出来。
+ * 量的办法：在欢迎页里临时放一个看不见的原生按钮和输入框，读完立刻拿掉。
+ */
+function readNativeLook() {
+    const host = state.panel && state.panel.isConnected ? state.panel : document.body;
+    const box = el('div');
+    box.setAttribute('aria-hidden', 'true');
+    box.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:0;height:0;overflow:hidden;';
+    const btn = el('div', 'menu_button');
+    const input = el('input', 'text_pole');
+    input.type = 'text';
+    input.tabIndex = -1;
+    box.append(btn, input);
+    host.append(box);
+    const look = {};
+    try {
+        const border = (cs) => (cs.borderTopStyle === 'none' || parseFloat(cs.borderTopWidth) === 0 ? '0 solid transparent' : `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`);
+        const b = getComputedStyle(btn);
+        look['--madeleine-native-btn-bg'] = b.backgroundColor;
+        look['--madeleine-native-btn-text'] = b.color;
+        look['--madeleine-native-btn-border'] = border(b);
+        look['--madeleine-native-btn-radius'] = b.borderTopLeftRadius;
+        const i = getComputedStyle(input);
+        look['--madeleine-native-input-bg'] = i.backgroundColor;
+        look['--madeleine-native-input-text'] = i.color;
+        look['--madeleine-native-input-border'] = border(i);
+        look['--madeleine-native-input-radius'] = i.borderTopLeftRadius;
+        const ph = getComputedStyle(input, '::placeholder');
+        if (ph && ph.color) look['--madeleine-native-input-placeholder'] = ph.color;
+    } finally {
+        box.remove();
+    }
+    return look;
+}
+
+function applyNativeLook() {
+    if (!state.root) return;
+    let look;
+    try {
+        look = readNativeLook();
+    } catch (error) {
+        console.warn(LOG, 'native look unavailable', error);
+        return;
+    }
+    for (const node of [state.root, document.querySelector('.madeleine-overlay')]) {
+        if (!node) continue;
+        for (const [name, value] of Object.entries(look)) {
+            if (value) node.style.setProperty(name, value);
+        }
+    }
+}
+
+/**
+ * 换主题、改主题颜色、改自定义样式之后原生控件的样子会变：等它落定再量一次。
+ * 酒馆应用主题时会改 <html> 上的内联变量和自定义样式那个 <style> 的内容，看这两处就够了。
+ */
+function watchNativeLook() {
+    stopWatchingNativeLook();
+    let timer = 0;
+    const later = () => {
+        clearTimeout(timer);
+        timer = window.setTimeout(() => { if (state.root) applyNativeLook(); }, 500);
+    };
+    const observer = new MutationObserver(later);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    const custom = document.getElementById('custom-style');
+    if (custom) observer.observe(custom, { childList: true, characterData: true, subtree: true });
+    state.lookWatch = { observer, stop: () => { clearTimeout(timer); observer.disconnect(); } };
+}
+
+function stopWatchingNativeLook() {
+    state.lookWatch?.stop();
+    state.lookWatch = null;
 }
 
 function setTab(tab) {
@@ -851,6 +947,7 @@ async function openSheet(entity, originCard) {
     sheet.append(head, tools, body);
     overlay.append(backdrop, sheet);
     document.body.append(overlay);
+    applyNativeLook();
 
     state.sheet = {
         info, overlay, sheet, body, tools, sub, newBtn, list: [],
@@ -1218,7 +1315,7 @@ async function init() {
     // 扩展可能在 APP_READY 之后才加载完：此刻已经在欢迎页就直接挂
     const id = ctx().getCurrentChatId();
     if (id === undefined || id === null) startObserver();
-    console.log(LOG, 'v0.6.0 loaded');
+    console.log(LOG, 'v0.7.0 loaded');
 }
 
 void init();

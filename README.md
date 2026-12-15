@@ -9,7 +9,7 @@ SillyTavern（酒馆）第三方扩展。名字取自普鲁斯特的玛德琳：
 - 只在浏览器 `localStorage` 里记一个值：上次停在哪个页签（键名 `madeleine:tab`）。
 - 另有十二个小开关（见下面「小开关」），它们的状态存在酒馆的扩展设置里（`extension_settings.madeleine`）。
 
-版本：0.5.0
+版本：0.7.0
 
 ## 安装
 
@@ -161,13 +161,44 @@ SillyTavern（酒馆）第三方扩展。名字取自普鲁斯特的玛德琳：
 
 给主题作者：Madeleine 的样子全部由 `--madeleine-*` CSS 变量和固定的类名决定，主题只写 CSS 就能装修。
 
-### 默认样式
+### 默认样式（v0.7 起变了）
 
-默认是一套自带底板的「浅纸色底 + 深色字」，**不读**酒馆的 `--SmartTheme*` 变量，所以不管酒馆主题是深是浅，字都清楚。默认值写在 `:where(:root)` 上（优先级为 0），主题在 `:root`、`body` 或任何更具体的选择器里赋值就会覆盖，不需要 `!important`。
+没有被主题装扮过的时候，Madeleine **不带自己的颜色，跟着酒馆主题走**：
+
+- 页签：透明底、没有胶囊，三个词等分一整行；选中的那个字下面一条细线，没选中的淡一点。字体、字色继承欢迎页，字号跟酒馆的 `--mainFontSize`。
+- 角色墙：没有底板和内边距；角色卡只有图，名字是图下面的字；存档数角标自带半透明深底浅字。
+- 搜索框的样子等于当前主题下酒馆原生输入框（`.text_pole`），「更多」、排序、开新聊天这些按钮等于原生按钮（`.menu_button`）。
+- 存档面板：底色、字色、边框取 `--SmartThemeBlurTintColor`、`--SmartThemeBodyColor`、`--SmartThemeBorderColor`；存档条没有底和框，条与条之间一条细线；次要文字是字色的 85%。
+
+也就是说：你的主题只要把酒馆自己的欢迎页、按钮、输入框、面板配好了，Madeleine 就跟着好看，不用专门为它写东西。反过来，如果主题没给欢迎页配字色（官方的欢迎语在那套主题下本来就读不清），页签和角色名也会一样读不清，这要在主题里补。
+
+### 想自己装扮：变量还是那些，改了就算数
+
+下面这张变量表一个没少、名字没变。它们现在是「经典样式」（v0.6 及以前那套自带浅纸色底板的样子）的参数，分三块：
+
+| 块 | 哪些变量 |
+| --- | --- |
+| 页签 | `--madeleine-tabs-bg`、`--madeleine-tab-text`、`--madeleine-tab-active-bg`、`--madeleine-tab-active-text` |
+| 角色墙（含群聊墙、搜索结果） | `--madeleine-surface-*`、`--madeleine-card-bg`／`-text`／`-border`／`-radius`／`-media-bg`、`--madeleine-name-bg`／`-text`、`--madeleine-search-*`、`--madeleine-badge-*`，以及它借用的 `--madeleine-row-bg`／`-text`、`--madeleine-tabs-bg` |
+| 存档面板 | `--madeleine-panel-bg`／`-text`／`-radius`、`--madeleine-row-*`，以及它借用的四个页签变量、`--madeleine-accent-text` |
+
+规则只有一条：**某一块里的变量，只要有一个被你的主题改成了别的值，这一块就整块用经典样式，并且用你给的值**（没改的那些用表里的经典默认值）。一个都没改的块用上面说的跟主题走的样子。`--madeleine-accent` 三块都认。所以：
+
+- 以前装扮过 Madeleine 的主题不用动，看到的和以前一样。
+- 只想换页签、不管墙：只改页签那几个变量就行，墙仍然跟主题走。
+- 这些变量照旧在 `:root` 或 `body` 上赋值（不需要 `!important`）。写在更里面的选择器上（比如只写在 `.madeleine-tabs` 上）时，判断是按每个元素的父级来的，可能出现外层是新样子、里层是经典样式的混搭，不建议。
+- 不影响块的判断、两种样子下都起作用的变量：`--madeleine-font`、`--madeleine-font-size`、`--madeleine-name-font`、`--madeleine-card-aspect`、`--madeleine-card-media`、`--madeleine-card-min`／`-mid`／`-wide`、`--madeleine-card-shadow`、`--madeleine-backdrop`。（其中字号基准和阴影只在经典样式里用得到。）
+- 只想在跟主题走的样子上微调（不想要经典样式的底板）：不要碰上面那些变量，直接写选择器，比如 `.madeleine-root .madeleine-card-name { font-weight: 700; }`。类名见下面「DOM 结构」。
+- 如果你的主题以前**没改变量、只写了选择器**，那么它现在叠在跟主题走的样子上，看起来可能和以前不一样；把任意一个该块的变量设成你想要的颜色，就回到经典样式了。
+- 这套判断用的是 CSS 的样式查询（`@container style()`），需要 Chrome 111 或 Safari 18 以上。更旧的浏览器和目前的 Firefox 里一律显示经典样式。
+
+`--madeleine-native-*` 是插件自己量出来写在节点上的内部变量（原生按钮和输入框的颜色、边框、圆角），不是接口，名字以后可能变，主题不要依赖。
+
+页签按钮里现在有两个 span：`.madeleine-tab-plain`（整段文字，经典样式显示它）和 `.madeleine-tab-split`（跟主题走的样子显示它；它的字写在 `data-label` 属性里由样式画出来，数字在里面的 `.madeleine-tab-count` 的 `data-count` 上），由样式决定显示哪一个。按钮的 `textContent` 和以前一样只有一份。
 
 ### 变量表
 
-| 变量 | 管什么 | 默认 |
+| 变量 | 管什么 | 经典样式的默认值 |
 | --- | --- | --- |
 | `--madeleine-font` | 插件整体字体 | `inherit` |
 | `--madeleine-font-size` | 插件整体字号基准 | `1rem` |
@@ -222,6 +253,8 @@ SillyTavern（酒馆）第三方扩展。名字取自普鲁斯特的玛德琳：
   .madeleine-root[data-tab="chars|groups|recent"]
     .madeleine-tabs[role=tablist]
       button.madeleine-tab[data-tab][aria-selected]      ← 选中的还有 .is-active
+        span.madeleine-tab-plain                         ← 整段文字（经典样式显示）
+        span.madeleine-tab-split[data-label]             ← 同样的文字（跟主题走的样子显示），数字在里面的 span.madeleine-tab-count[data-count]
     .madeleine-view                                      ← 内容区底板，也是容器查询的容器（名字 madeleine）
       label.madeleine-search
         .madeleine-icon
