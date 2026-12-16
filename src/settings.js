@@ -12,6 +12,7 @@ import { initLightChat } from './light-chat.js';
 import { initPromptsFirst } from './prompts-first.js';
 import { initWiQuickOpen } from './wi-quick-open.js';
 import { initWiReplace } from './wi-replace.js';
+import { initWiGlobalPicker } from './wi-global-picker.js';
 
 const LOG = '[Madeleine]';
 const KEY = 'madeleine';
@@ -67,6 +68,10 @@ export const TEXT = {
             label: '预设提示词列表排在前面',
             hint: '对话补全预设面板里，把提示词列表提到前面；采样参数、偏置预设等其余设置收进列表上方的折叠条，点开再看。',
         },
+        wiGlobalPicker: {
+            label: '全局世界书看得见、不误触',
+            hint: '把容易误触的多选小框换成已开启标签，点「更改」再勾选；顶栏世界书图标上显示开着几本。',
+        },
         wiQuickOpen: {
             label: '世界书条目点开更快',
             hint: '去掉展开与收起动画，点开立现，减轻同时展开多条时的卡顿。',
@@ -99,7 +104,7 @@ const GROUPS = [
     { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst'] },
     { id: 'mobile', keys: ['noAutoKeyboard', 'steadyEdit', 'steadyJump'] },
     { id: 'ui', keys: ['lightChat'] },
-    { id: 'world', keys: ['wiQuickOpen', 'wiReplace'] },
+    { id: 'world', keys: ['wiGlobalPicker', 'wiQuickOpen', 'wiReplace'] },
 ];
 
 const SWITCH_KEYS = GROUPS.flatMap(g => g.keys);
@@ -115,6 +120,7 @@ const DEFAULTS = {
     steadyJump: true,
     lightChat: true,
     promptsFirst: false,
+    wiGlobalPicker: true,
     wiQuickOpen: true,
     wiReplace: true,
 };
@@ -254,6 +260,7 @@ export function initExtras(external = {}) {
         ['promptsFirst', initPromptsFirst],
         ['wiQuickOpen', initWiQuickOpen],
         ['wiReplace', initWiReplace],
+        ['wiGlobalPicker', initWiGlobalPicker],
     ];
     for (const [key, init] of features) {
         try {

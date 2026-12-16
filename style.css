@@ -1458,3 +1458,236 @@
         contain-intrinsic-height: var(--madeleine-wi-h, auto);
     }
 }
+
+/* ---------- v0.8：全局世界书看得见、不误触 ---------- */
+
+/* 原生多选框（电脑端连同 select2 的容器）藏起来；节点还在，官方照常读写它 */
+.madeleine-wgp-on #world_info,
+.madeleine-wgp-on #world_info + .select2-container {
+    display: none !important;
+}
+
+/* 原生那一块在手机上按内容定宽（alignSelfStart），标签一长就撑出抽屉：改成占满、允许收窄，长书名才能截断 */
+#WIMultiSelector.madeleine-wgp-on {
+    align-self: stretch;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.madeleine-wgp-on > .range-block-range {
+    flex: 1 1 100%;
+    min-width: 0;
+}
+
+.madeleine-wgp {
+    width: 100%;
+    min-width: 0;
+    color: var(--SmartThemeBodyColor, inherit);
+    text-shadow: none;
+}
+
+.madeleine-wgp *,
+.madeleine-wgp-badge {
+    text-shadow: none;
+}
+
+.madeleine-wgp [hidden],
+.madeleine-wgp-badge[hidden] {
+    display: none !important;
+}
+
+.madeleine-wgp-bar {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+}
+
+.madeleine-wgp-tags {
+    flex: 1 1 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 34px;
+}
+
+.madeleine-wgp-bar.is-empty {
+    cursor: pointer;
+}
+
+.madeleine-wgp-empty {
+    font-size: 0.9em;
+    opacity: 0.75;
+    padding: 0 2px;
+}
+
+/* 已开启的一本：名字（只看）＋右边的 ×。长名字省略号截断，× 不缩 */
+.madeleine-wgp-tag {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 34px;
+    padding: 0 0 0 10px;
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
+    border-radius: 17px;
+    background: transparent;
+    font-size: 0.9em;
+    cursor: default;
+}
+
+.madeleine-wgp-tag-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    user-select: text;
+}
+
+/* × 的点按区 32×32，和名字之间留 6px 空 */
+.madeleine-wgp-tag-x {
+    flex: 0 0 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-left: 6px;
+    border-radius: 50%;
+    opacity: 0.7;
+    cursor: pointer;
+}
+
+.madeleine-wgp-tag-x:hover,
+.madeleine-wgp-tag-x:focus-visible {
+    opacity: 1;
+}
+
+.madeleine-wgp-tag-x:focus-visible,
+.madeleine-wgp-clear:focus-visible,
+.madeleine-wgp-change:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+.madeleine-wgp .madeleine-wgp-change {
+    flex: 0 0 auto;
+    margin: 0;
+    width: auto;
+    min-height: 34px;
+    box-sizing: border-box;
+    white-space: nowrap;
+}
+
+.madeleine-wgp-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.madeleine-wgp-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.madeleine-wgp input.madeleine-wgp-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding-right: 40px;
+    font-size: max(16px, 1em);
+}
+
+.madeleine-wgp-clear {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    opacity: 0.7;
+    cursor: pointer;
+}
+
+/* 列表自己限高可滚，不把抽屉撑长 */
+.madeleine-wgp-list {
+    max-height: min(50vh, 28em);
+    max-height: min(50dvh, 28em);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
+    border-radius: 6px;
+}
+
+.madeleine-wgp-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    cursor: pointer;
+    user-select: none;
+}
+
+.madeleine-wgp-row + .madeleine-wgp-row {
+    border-top: 1px solid var(--SmartThemeBorderColor, currentColor);
+}
+
+.madeleine-wgp-row input.madeleine-wgp-check {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.madeleine-wgp-row-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding: 6px 0;
+}
+
+.madeleine-wgp-row.is-checked .madeleine-wgp-row-name {
+    font-weight: 700;
+}
+
+.madeleine-wgp-note {
+    font-size: 0.9em;
+    opacity: 0.75;
+    padding: 4px 2px;
+}
+
+/* 顶栏世界书图标旁的小数字：正文色的小圆、字用主题底色；不接点按、不占位置 */
+.madeleine-wgp-anchor {
+    position: relative;
+}
+
+.madeleine-wgp-badge {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    background: var(--SmartThemeBodyColor, #ddd);
+    color: #111;
+    color: rgb(from var(--SmartThemeBlurTintColor, #111) r g b);
+    font-family: var(--mainFontFamily, sans-serif);
+    font-size: 10px;
+    font-weight: 700;
+    font-style: normal;
+    line-height: 15px;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0.9;
+}
