@@ -1198,7 +1198,8 @@
 
 /* 只在对话补全的设置块显示着时生效：切到别的 API 类型时官方把这几块写成内联的 display: none，下面的规则就都不匹配。
    做法：让采样区、高级设置区这几层不产生自己的盒子，它们的子块直接参与最外层的排序；
-   预设选择那排仍在最前，流式那一行第二，提示词列表第三，其余保持原来的先后。 */
+   预设选择那排仍在最前，流式那一行第二，然后是 Madeleine 的折叠条，其余按原来的先后，提示词列表放在最后。
+   折叠条收起时（容器多一个 madeleine-pf-folded）把「其余」那些块藏起来，所以看起来就是：预设、流式、折叠条、提示词列表。 */
 #ai_response_configuration.madeleine-prompts-first:has(> #advanced-ai-config-block > #openai_settings:not([style*="display: none"])) > #respective-presets-block {
     order: -3;
 }
@@ -1222,7 +1223,18 @@
 }
 
 #ai_response_configuration.madeleine-prompts-first #openai_settings:not([style*="display: none"]) > .range-block:has(> #completion_prompt_manager) {
+    order: 1;
+}
+
+#ai_response_configuration.madeleine-prompts-first #openai_settings > .madeleine-pf-fold {
     order: -1;
+    cursor: pointer;
+    margin: 6px 0;
+}
+
+#ai_response_configuration.madeleine-prompts-first.madeleine-pf-folded #range_block_openai > :not(.range-block:has(> label[for="stream_toggle"])),
+#ai_response_configuration.madeleine-prompts-first.madeleine-pf-folded #openai_settings > :not(.madeleine-pf-fold, .range-block:has(> #completion_prompt_manager)) {
+    display: none !important;
 }
 
 /* ---------- v0.6：世界书条目点开更快 ---------- */
