@@ -15,6 +15,7 @@ import { initWiReplace } from './wi-replace.js';
 import { initWiGlobalPicker } from './wi-global-picker.js';
 import { initKeepAwake } from './keep-awake.js';
 import { initCharDeleteWi } from './char-delete-wi.js';
+import { initPresetUpdate } from './preset-update.js';
 
 const LOG = '[Madeleine]';
 const KEY = 'madeleine';
@@ -66,6 +67,10 @@ export const TEXT = {
             label: '长聊天与切换美化提速',
             hint: '远离屏幕的楼层暂缓画面排版，滑到附近前自动恢复；楼层与上下文完整保留，长聊天滑动和打字也更轻快。',
         },
+        presetUpdate: {
+            label: '更新预设时保留填写的设置',
+            hint: '在对话补全预设的导入按钮旁加「导入新版本」：选新版本文件导入，把当前预设里酒馆助手脚本填过的内容带过去，完成后可选择删除旧版。',
+        },
         promptsFirst: {
             label: '预设提示词列表排在前面',
             hint: '对话补全预设面板里，把提示词列表提到前面；采样参数、偏置预设等其余设置收进列表上方的折叠条，点开再看。',
@@ -111,7 +116,7 @@ export const TEXT = {
 /** 设置栏的五组，单层全部展开；每组上面一行小标题 */
 const GROUPS = [
     { id: 'chats', keys: ['welcomeWall', 'chatGuard', 'directOpen'] },
-    { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst'] },
+    { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst', 'presetUpdate'] },
     { id: 'mobile', keys: ['noAutoKeyboard', 'steadyEdit', 'steadyJump'] },
     { id: 'ui', keys: ['lightChat', 'keepAwake'] },
     { id: 'world', keys: ['wiGlobalPicker', 'charDeleteWi', 'wiQuickOpen', 'wiReplace'] },
@@ -130,6 +135,7 @@ const DEFAULTS = {
     steadyJump: true,
     lightChat: true,
     promptsFirst: false,
+    presetUpdate: true,
     wiGlobalPicker: true,
     keepAwake: true,
     charDeleteWi: true,
@@ -275,6 +281,7 @@ export function initExtras(external = {}) {
         ['wiGlobalPicker', initWiGlobalPicker],
         ['keepAwake', initKeepAwake],
         ['charDeleteWi', initCharDeleteWi],
+        ['presetUpdate', initPresetUpdate],
     ];
     for (const [key, init] of features) {
         try {
