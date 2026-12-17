@@ -1691,3 +1691,127 @@
     pointer-events: none;
     opacity: 0.9;
 }
+
+/* ---------- v0.9：生成回复时保持亮屏（中断提示条） ---------- */
+
+/* 输入框上方一条：底色和边框跟主题，不浮在正文上 */
+.madeleine-ka-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 4px 0;
+    padding: 4px 4px 4px 12px;
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
+    border-radius: 10px;
+    background-color: var(--SmartThemeBlurTintColor, transparent);
+    color: var(--SmartThemeBodyColor, inherit);
+    font-size: 0.9em;
+    white-space: normal;
+    text-shadow: none;
+}
+
+.madeleine-ka-bar * {
+    text-shadow: none;
+}
+
+.madeleine-ka-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.madeleine-ka-continue.menu_button {
+    flex: 0 0 auto;
+    margin: 0;
+    min-height: 32px;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+.madeleine-ka-close {
+    flex: 0 0 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    opacity: 0.75;
+}
+
+/* ---------- v0.9：删除角色卡时询问清理世界书 ---------- */
+
+.madeleine-cdw {
+    text-align: left;
+    white-space: normal;
+    color: var(--SmartThemeBodyColor, inherit);
+    text-shadow: none;
+}
+
+.madeleine-cdw * {
+    text-shadow: none;
+}
+
+.madeleine-cdw-title {
+    margin: 0 0 8px 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-cdw-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* 一行一本：整行可点，至少 44px 高 */
+.madeleine-cdw-row.checkbox_label {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--SmartThemeBorderColor, transparent);
+    cursor: pointer;
+}
+
+.madeleine-cdw-row input[type="checkbox"] {
+    flex: 0 0 auto;
+    margin-top: 2px;
+}
+
+.madeleine-cdw-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.madeleine-cdw-line {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-cdw-kind {
+    opacity: 0.75;
+    font-size: 0.9em;
+}
+
+.madeleine-cdw-reason {
+    font-size: 0.85em;
+    opacity: 0.75;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-cdw-hint {
+    margin-top: 8px;
+    font-size: 0.85em;
+    opacity: 0.7;
+}

@@ -13,6 +13,8 @@ import { initPromptsFirst } from './prompts-first.js';
 import { initWiQuickOpen } from './wi-quick-open.js';
 import { initWiReplace } from './wi-replace.js';
 import { initWiGlobalPicker } from './wi-global-picker.js';
+import { initKeepAwake } from './keep-awake.js';
+import { initCharDeleteWi } from './char-delete-wi.js';
 
 const LOG = '[Madeleine]';
 const KEY = 'madeleine';
@@ -72,6 +74,14 @@ export const TEXT = {
             label: '全局世界书看得见、不误触',
             hint: '把容易误触的多选小框换成已开启标签，点「更改」再勾选；顶栏世界书图标上显示开着几本。',
         },
+        keepAwake: {
+            label: '生成回复时保持亮屏',
+            hint: '等回复时不自动熄屏，避免锁屏后连接断开、回复只写到一半；生成结束或停止后立即恢复。浏览器不支持时自动跳过。',
+        },
+        charDeleteWi: {
+            label: '删除角色卡时询问清理世界书',
+            hint: '删卡后列出它绑定的世界书供勾选删除，别处还在用的默认不勾；顺带清掉残留的绑定记录。',
+        },
         wiQuickOpen: {
             label: '世界书条目点开更快',
             hint: '去掉展开与收起动画，点开立现，减轻同时展开多条时的卡顿。',
@@ -103,8 +113,8 @@ const GROUPS = [
     { id: 'chats', keys: ['welcomeWall', 'chatGuard', 'directOpen'] },
     { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst'] },
     { id: 'mobile', keys: ['noAutoKeyboard', 'steadyEdit', 'steadyJump'] },
-    { id: 'ui', keys: ['lightChat'] },
-    { id: 'world', keys: ['wiGlobalPicker', 'wiQuickOpen', 'wiReplace'] },
+    { id: 'ui', keys: ['lightChat', 'keepAwake'] },
+    { id: 'world', keys: ['wiGlobalPicker', 'charDeleteWi', 'wiQuickOpen', 'wiReplace'] },
 ];
 
 const SWITCH_KEYS = GROUPS.flatMap(g => g.keys);
@@ -121,6 +131,8 @@ const DEFAULTS = {
     lightChat: true,
     promptsFirst: false,
     wiGlobalPicker: true,
+    keepAwake: true,
+    charDeleteWi: true,
     wiQuickOpen: true,
     wiReplace: true,
 };
@@ -261,6 +273,8 @@ export function initExtras(external = {}) {
         ['wiQuickOpen', initWiQuickOpen],
         ['wiReplace', initWiReplace],
         ['wiGlobalPicker', initWiGlobalPicker],
+        ['keepAwake', initKeepAwake],
+        ['charDeleteWi', initCharDeleteWi],
     ];
     for (const [key, init] of features) {
         try {
