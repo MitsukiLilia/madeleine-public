@@ -7,7 +7,7 @@
 //   3. OAI_PRESET_IMPORT_READY（官方在覆盖确认之后、写盘之前发，data 可改）：只在这次导入由本按钮发起时生效（一次性标记），
 //      按脚本 id 把旧预设 extensions.tavern_helper.scripts[].data 搬进新 data 里为空的同 id 脚本；预设级 variables 同样处理。
 //   4. 完成：官方应用预设末尾发 PRESET_CHANGED {apiId:'openai', name}；在它之后等 getPresetApplicationPromise() 结束，
-//      再出提示，名字变了问要不要删旧版（官方 preset manager 的 deletePreset(name)），名字没变提示刷新页面。
+//      再出提示；等页面上别的弹窗（正则、酒馆助手脚本的启用询问）都问完，名字变了问要不要删旧版（官方 preset manager 的 deletePreset(name)），名字没变提示刷新页面。
 // 标记作废：自己的文件框取消、官方导入按钮被点、官方文件框收到不是本次的文件、交出文件后 5 秒内既没有弹窗也没有 IMPORT_READY
 // （文件读不出来）、官方弹窗关掉后仍没有 IMPORT_READY（取消了覆盖或敏感字段询问）、IMPORT_READY 后 20 秒内没有完成（写盘失败）、
 // 关开关、总超时。
@@ -23,6 +23,10 @@ const DIALOG_GONE_MS = 500;
 const READY_TO_DONE_MS = 20000;
 const TOTAL_MS = 10 * 60 * 1000;
 const POLL_MS = 200;
+// 问「删旧版／刷新」之前，等别的弹窗都问完：酒馆的正则询问、酒馆助手的脚本询问（它读完新预设才弹，比这边晚）
+const QUIET_MS = 1200;
+const QUIET_CAP_MS = 5 * 60 * 1000;
+const OTHER_POPUPS = 'dialog.popup[open], .vfm, .TH-popup';
 
 const T = {
     title: '导入新版本（保留填写的设置）',
@@ -310,8 +314,27 @@ export function initPresetUpdate(api) {
         if (moved.length) toastr.success(T.moved(p.oldName, moved));
         else toastr.info(T.nothing);
 
+        await waitQuiet(r);
+        if (run !== r) return;
         if (newName !== p.oldName) await askDelete(r, p.oldName, newName);
         else await askReload(r);
+    }
+
+    // 页面上连续 QUIET_MS 没有任何弹窗才返回；最多等 QUIET_CAP_MS
+    function waitQuiet(r) {
+        return new Promise(resolve => {
+            const start = Date.now();
+            let calmSince = 0;
+            const tick = () => {
+                if (run !== r) return resolve();
+                const now = Date.now();
+                if (document.querySelector(OTHER_POPUPS)) calmSince = 0;
+                else if (!calmSince) calmSince = now;
+                if ((calmSince && now - calmSince >= QUIET_MS) || now - start >= QUIET_CAP_MS) return resolve();
+                setTimeout(tick, POLL_MS);
+            };
+            tick();
+        });
     }
 
     function body(text, hint) {
