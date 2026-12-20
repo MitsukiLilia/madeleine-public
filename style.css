@@ -2149,3 +2149,283 @@
     align-items: center;
     white-space: nowrap;
 }
+
+/* ---------- v0.12：美化绑定配套脚本 ---------- */
+
+/* 主题下拉正下方单独一行的按钮。颜色全部跟酒馆主题走（menu_button 自带底色），不写死色号。 */
+.madeleine-ts-row {
+    display: flex;
+    margin-top: 5px;
+}
+
+.madeleine-ts-open.menu_button {
+    margin: 0;
+    width: auto;
+    max-width: 100%;
+    min-height: 34px;
+    padding: 3px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-shadow: none;
+    white-space: normal;
+    text-align: left;
+}
+
+.madeleine-ts-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
+/* 弹窗里的内容 */
+.madeleine-ts {
+    text-align: left;
+    white-space: normal;
+    color: var(--SmartThemeBodyColor, inherit);
+    text-shadow: none;
+}
+
+.madeleine-ts * {
+    text-shadow: none;
+}
+
+.madeleine-ts-title {
+    margin: 0 0 10px 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-ts-note {
+    display: block;
+    color: var(--SmartThemeBodyColor, inherit);
+    opacity: 0.75;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-ts-bound {
+    margin: 0 0 12px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
+    border-radius: 8px;
+}
+
+.madeleine-ts-bound-head,
+.madeleine-ts-item,
+.madeleine-ts-list-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.madeleine-ts-bound-head {
+    padding-bottom: 4px;
+}
+
+.madeleine-ts-bound-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.9em;
+    opacity: 0.75;
+}
+
+.madeleine-ts-item {
+    min-height: 40px;
+    border-top: 1px solid var(--SmartThemeBorderColor, transparent);
+}
+
+.madeleine-ts-item-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-ts-small.menu_button {
+    flex: 0 0 auto;
+    margin: 0;
+    width: auto;
+    min-height: 30px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+.madeleine-ts-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.madeleine-ts-import.menu_button,
+.madeleine-ts-pick-open.menu_button {
+    margin: 0;
+    width: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: normal;
+}
+
+/* 主入口大一点、粗一点；次入口用普通样式 */
+.madeleine-ts-import.menu_button {
+    min-height: 44px;
+    font-weight: 700;
+    border-width: 2px;
+}
+
+.madeleine-ts-pick-open.menu_button {
+    min-height: 36px;
+    margin-top: 12px;
+}
+
+.madeleine-ts-pick-open.disabled {
+    opacity: 0.45;
+    cursor: default;
+    pointer-events: none;
+}
+
+.madeleine-ts-actions .madeleine-ts-note {
+    margin-top: 4px;
+    font-size: 0.85em;
+}
+
+.madeleine-ts-foot {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px solid var(--SmartThemeBorderColor, transparent);
+    font-size: 0.85em;
+}
+
+/* 勾选列表：一行一个，整行可点，至少 44px 高 */
+.madeleine-ts-pick-list {
+    display: flex;
+    flex-direction: column;
+    margin-top: 8px;
+}
+
+.madeleine-ts-pick-row.checkbox_label {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--SmartThemeBorderColor, transparent);
+    cursor: pointer;
+}
+
+.madeleine-ts-pick-row input[type="checkbox"] {
+    flex: 0 0 auto;
+}
+
+.madeleine-ts-pick-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* 删美化的询问 */
+.madeleine-ts-ask-list {
+    margin: 6px 0 10px 0;
+    padding-left: 12px;
+    border-left: 2px solid var(--SmartThemeBorderColor, currentColor);
+}
+
+.madeleine-ts-ask-item {
+    padding: 2px 0;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-ts-ask-hint {
+    font-size: 0.85em;
+}
+
+/* 设置栏：开关下面的清单 */
+.madeleine-ts-extra {
+    margin: 0.5em 0 0 1.9em;
+    color: var(--SmartThemeBodyColor, inherit);
+}
+
+.madeleine-ts-extra[hidden],
+.madeleine-ts-extra [hidden] {
+    display: none !important;
+}
+
+.madeleine-ts-warn {
+    margin: 0 0 8px 0;
+    padding: 6px 10px;
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
+    border-left-width: 4px;
+    border-radius: 6px;
+    line-height: 1.5;
+}
+
+.madeleine-ts-list {
+    margin-top: 4px;
+}
+
+.madeleine-ts-list-item {
+    padding: 6px 0;
+    border-top: 1px solid var(--SmartThemeBorderColor, transparent);
+}
+
+.madeleine-ts-list-main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.madeleine-ts-list-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.madeleine-ts-list-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-ts-tag {
+    flex: 0 0 auto;
+    padding: 0 6px;
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
+    border-radius: 999px;
+    font-size: 0.8em;
+    line-height: 1.6;
+    white-space: nowrap;
+}
+
+.madeleine-ts-list-scripts {
+    font-size: 0.85em;
+}
+
+.madeleine-ts-tips {
+    margin-top: 10px;
+    font-size: 0.85em;
+    line-height: 1.55;
+}
+
+.madeleine-ts-tips-title {
+    font-weight: 700;
+    opacity: 0.75;
+}
+
+.madeleine-ts-tips-list {
+    margin: 4px 0 0 0;
+    padding-left: 1.2em;
+}
+
+.madeleine-ts-tip {
+    margin: 3px 0;
+    opacity: 0.85;
+}
+
+/* 没检测到酒馆助手：整行暗下去 */
+.madeleine-ts-unavailable > .checkbox_label {
+    opacity: 0.5;
+    cursor: default;
+}

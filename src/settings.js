@@ -17,6 +17,7 @@ import { initKeepAwake } from './keep-awake.js';
 import { initCharDeleteWi } from './char-delete-wi.js';
 import { initPresetUpdate } from './preset-update.js';
 import { initFabDock } from './fab-dock.js';
+import { initThemeScripts } from './theme-scripts.js';
 
 const LOG = '[Madeleine]';
 const KEY = 'madeleine';
@@ -72,6 +73,10 @@ export const TEXT = {
             label: '更新预设时保留填写的设置',
             hint: '在对话补全预设的导入按钮旁加「导入新版本」：选新版本文件导入，把当前预设里酒馆助手脚本填过的内容带过去，完成后可选择删除旧版。',
         },
+        themeScripts: {
+            label: '美化绑定配套脚本',
+            hint: '在「用户设置 → 界面主题」下方为当前美化绑定酒馆助手脚本：切到该美化时自动开启，切走自动关闭，删除美化时询问是否一并清理。（关闭此开关后停止自动切换，已有脚本保持当时状态。）',
+        },
         promptsFirst: {
             label: '预设提示词列表排在前面',
             hint: '对话补全预设面板里，把提示词列表提到前面；采样参数、偏置预设等其余设置收进列表上方的折叠条，点开再看。',
@@ -121,7 +126,7 @@ export const TEXT = {
 /** 设置栏的五组，单层全部展开；每组上面一行小标题 */
 const GROUPS = [
     { id: 'chats', keys: ['welcomeWall', 'chatGuard', 'directOpen'] },
-    { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst', 'presetUpdate'] },
+    { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst', 'presetUpdate', 'themeScripts'] },
     { id: 'mobile', keys: ['noAutoKeyboard', 'steadyEdit', 'steadyJump'] },
     { id: 'ui', keys: ['lightChat', 'keepAwake', 'fabDock'] },
     { id: 'world', keys: ['wiGlobalPicker', 'charDeleteWi', 'wiQuickOpen', 'wiReplace'] },
@@ -141,6 +146,7 @@ const DEFAULTS = {
     lightChat: true,
     promptsFirst: false,
     presetUpdate: true,
+    themeScripts: true,
     wiGlobalPicker: true,
     keepAwake: true,
     fabDock: true,
@@ -171,7 +177,7 @@ export function saveSettings() {
 
 /** 各功能登记的「开关被用户拨动」回调 */
 const toggleHandlers = {};
-/** 各功能登记的「在自己那一行开关下面再挂点东西」回调（目前只有 fabDock） */
+/** 各功能登记的「在自己那一行开关下面再挂点东西」回调（fabDock、themeScripts） */
 const rowExtras = {};
 
 /** 「是不是手机」用酒馆官方的判断（getContext().isMobile，按浏览器标识认手机和平板）；只问一次。 */
@@ -296,6 +302,7 @@ export function initExtras(external = {}) {
         ['charDeleteWi', initCharDeleteWi],
         ['presetUpdate', initPresetUpdate],
         ['fabDock', initFabDock],
+        ['themeScripts', initThemeScripts],
     ];
     for (const [key, init] of features) {
         try {
