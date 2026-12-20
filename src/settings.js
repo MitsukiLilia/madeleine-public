@@ -16,6 +16,7 @@ import { initWiGlobalPicker } from './wi-global-picker.js';
 import { initKeepAwake } from './keep-awake.js';
 import { initCharDeleteWi } from './char-delete-wi.js';
 import { initPresetUpdate } from './preset-update.js';
+import { initFabDock } from './fab-dock.js';
 
 const LOG = '[Madeleine]';
 const KEY = 'madeleine';
@@ -83,6 +84,10 @@ export const TEXT = {
             label: '生成回复时保持亮屏',
             hint: '等回复时不自动熄屏，避免锁屏后连接断开、回复只写到一半；生成结束或停止后立即恢复。浏览器不支持时自动跳过。',
         },
+        fabDock: {
+            label: '收纳悬浮按钮',
+            hint: '将多个插件的悬浮球合并为一颗，有新消息或提醒时汇总显示红点（仅 1 个时不额外收纳）。关闭后立即恢复原样。',
+        },
         charDeleteWi: {
             label: '删除角色卡时询问清理世界书',
             hint: '删卡后列出它绑定的世界书供勾选删除，别处还在用的默认不勾；顺带清掉残留的绑定记录。',
@@ -118,7 +123,7 @@ const GROUPS = [
     { id: 'chats', keys: ['welcomeWall', 'chatGuard', 'directOpen'] },
     { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst', 'presetUpdate'] },
     { id: 'mobile', keys: ['noAutoKeyboard', 'steadyEdit', 'steadyJump'] },
-    { id: 'ui', keys: ['lightChat', 'keepAwake'] },
+    { id: 'ui', keys: ['lightChat', 'keepAwake', 'fabDock'] },
     { id: 'world', keys: ['wiGlobalPicker', 'charDeleteWi', 'wiQuickOpen', 'wiReplace'] },
 ];
 
@@ -138,6 +143,7 @@ const DEFAULTS = {
     presetUpdate: true,
     wiGlobalPicker: true,
     keepAwake: true,
+    fabDock: true,
     charDeleteWi: true,
     wiQuickOpen: true,
     wiReplace: true,
@@ -165,6 +171,8 @@ export function saveSettings() {
 
 /** 各功能登记的「开关被用户拨动」回调 */
 const toggleHandlers = {};
+/** 各功能登记的「在自己那一行开关下面再挂点东西」回调（目前只有 fabDock） */
+const rowExtras = {};
 
 /** 「是不是手机」用酒馆官方的判断（getContext().isMobile，按浏览器标识认手机和平板）；只问一次。 */
 let mobile = null;
@@ -240,6 +248,11 @@ function mountPanel() {
             input.addEventListener('change', () => onSwitchChanged(key, input.checked));
             label.append(input, el('span', 'madeleine-setting-label', TEXT.switches[key].label));
             row.append(label, el('small', 'madeleine-setting-hint', TEXT.switches[key].hint));
+            try {
+                rowExtras[key]?.(row);
+            } catch (error) {
+                console.warn(LOG, `settings row ${key} failed`, error);
+            }
             box.append(row);
         }
         content.append(box);
@@ -282,6 +295,7 @@ export function initExtras(external = {}) {
         ['keepAwake', initKeepAwake],
         ['charDeleteWi', initCharDeleteWi],
         ['presetUpdate', initPresetUpdate],
+        ['fabDock', initFabDock],
     ];
     for (const [key, init] of features) {
         try {
@@ -289,6 +303,7 @@ export function initExtras(external = {}) {
             if (typeof result === 'function') toggleHandlers[key] = result;
             else if (result && typeof result === 'object') {
                 if (typeof result.onToggle === 'function') toggleHandlers[key] = result.onToggle;
+                if (typeof result.mountRow === 'function') rowExtras[key] = result.mountRow;
                 if (key in handles) handles[key] = result;
             }
         } catch (error) {

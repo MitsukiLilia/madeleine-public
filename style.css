@@ -1827,3 +1827,325 @@
     font-size: 0.85em;
     opacity: 0.7;
 }
+
+/* ---------- v0.11：收纳悬浮按钮 ---------- */
+
+/* 主题口子：收纳球、展开的小圆和标签、汇总点、点选提示条。都是纯色，自带底色，深浅主题下都读得清。 */
+:where(:root) {
+    --madeleine-fabdock-bg: #9a4a2a;            /* 收纳球底色 */
+    --madeleine-fabdock-text: #ffffff;          /* 收纳球上的图标 */
+    --madeleine-fabdock-border: #fffdf8;        /* 收纳球描边 */
+    --madeleine-fabdock-dot: #d8433b;           /* 收纳球上的汇总点 */
+    --madeleine-fabdock-dot-ring: #fffdf8;      /* 点外圈的细描边（收纳球和小圆上的点共用） */
+    --madeleine-fabdock-item-bg: #fffdf8;       /* 展开的小圆底色 */
+    --madeleine-fabdock-item-text: #2b221c;     /* 小圆里的图标 */
+    --madeleine-fabdock-item-border: #d9cbb6;   /* 小圆描边 */
+    --madeleine-fabdock-label-bg: #2b221c;      /* 小圆旁的标签底色 */
+    --madeleine-fabdock-label-text: #fffdf8;    /* 标签字色 */
+    --madeleine-fabdock-ring: #9a4a2a;          /* 手动收起的球现身时闪的光圈 */
+    --madeleine-fabdock-bar-bg: #2b221c;        /* 点选提示条、收起后的提示条底色 */
+    --madeleine-fabdock-bar-text: #fffdf8;      /* 提示条字色 */
+}
+
+.madeleine-fd-ball {
+    position: fixed;
+    z-index: 4990;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1.5px solid var(--madeleine-fabdock-border);
+    background-color: var(--madeleine-fabdock-bg);
+    color: var(--madeleine-fabdock-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    text-shadow: none;
+}
+
+.madeleine-fd-ball-icon {
+    display: flex;
+    pointer-events: none;
+}
+
+.madeleine-fd-ball:focus-visible,
+.madeleine-fd-item:focus-visible {
+    outline: 2px solid var(--madeleine-fabdock-label-bg);
+    outline-offset: 2px;
+}
+
+.madeleine-fd-dot,
+.madeleine-fd-item-dot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    box-sizing: border-box;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid var(--madeleine-fabdock-dot-ring);
+    background-color: var(--madeleine-fabdock-dot);
+    pointer-events: none;
+}
+
+.madeleine-fd-dot[hidden],
+.madeleine-fd-item-dot[hidden],
+.madeleine-fd-list[hidden] {
+    display: none;
+}
+
+@keyframes madeleine-fd-bump {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.7); }
+    60% { transform: scale(0.9); }
+    100% { transform: scale(1); }
+}
+
+.madeleine-fd-dot.madeleine-fd-bump {
+    animation: madeleine-fd-bump 0.6s ease-out 1;
+}
+
+.madeleine-fd-list {
+    position: fixed;
+    z-index: 4990;
+    width: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-shadow: none;
+}
+
+/* 球在下半屏时往上长：第一项挨着球 */
+.madeleine-fd-list[data-dir="up"] {
+    flex-direction: column-reverse;
+}
+
+.madeleine-fd-item {
+    position: relative;
+    box-sizing: border-box;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--madeleine-fabdock-item-border);
+    background-color: var(--madeleine-fabdock-item-bg);
+    color: var(--madeleine-fabdock-item-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.madeleine-fd-item-icon {
+    display: flex;
+    pointer-events: none;
+}
+
+.madeleine-fd-item-icon svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+}
+
+/* 标签朝屏幕内侧：球在右半屏时标签在小圆左边 */
+.madeleine-fd-item-label {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 3px 9px;
+    border-radius: 999px;
+    background-color: var(--madeleine-fabdock-label-bg);
+    color: var(--madeleine-fabdock-label-text);
+    font-size: 13px;
+    line-height: 1.4;
+    white-space: nowrap;
+    text-shadow: none;
+    pointer-events: none;
+}
+
+.madeleine-fd-list[data-side="left"] .madeleine-fd-item-label {
+    right: calc(100% + 8px);
+}
+
+.madeleine-fd-list[data-side="right"] .madeleine-fd-item-label {
+    left: calc(100% + 8px);
+}
+
+/* 手动收起的球：平时藏着（连同后代）。不搬节点、不用 display:none。 */
+.madeleine-fd-hidden,
+.madeleine-fd-hidden * {
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+/* 现身时外圈闪一下：自己的覆盖元素，不碰对方样式 */
+@keyframes madeleine-fd-ring {
+    0% { opacity: 0; transform: scale(0.85); }
+    35% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.18); }
+}
+
+.madeleine-fd-ring {
+    position: fixed;
+    z-index: 4991;
+    box-sizing: border-box;
+    border: 2px solid var(--madeleine-fabdock-ring);
+    outline: 1.5px solid var(--madeleine-fabdock-dot-ring);
+    pointer-events: none;
+    opacity: 0;
+    animation: madeleine-fd-ring 0.5s ease-out 1;
+}
+
+/* 点选提示条、收起成功后的提示条 */
+.madeleine-fd-bar {
+    position: fixed;
+    z-index: 2147483000;
+    top: calc(var(--topBarBlockSize, 40px) + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(92vw, 420px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 8px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--madeleine-fabdock-bar-text);
+    background-color: var(--madeleine-fabdock-bar-bg);
+    color: var(--madeleine-fabdock-bar-text);
+    font-size: 14px;
+    line-height: 1.5;
+    text-shadow: none;
+    white-space: normal;
+}
+
+.madeleine-fd-bar * {
+    text-shadow: none;
+}
+
+.madeleine-fd-bar-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.madeleine-fd-bar-hint {
+    margin-top: 2px;
+    font-size: 12.5px;
+    opacity: 0.85;
+}
+
+.madeleine-fd-bar-hint[hidden] {
+    display: none;
+}
+
+.madeleine-fd-bar-btn {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 8px;
+    border: 1px solid var(--madeleine-fabdock-bar-text);
+    color: var(--madeleine-fabdock-bar-text);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .madeleine-fd-dot.madeleine-fd-bump {
+        animation: none;
+    }
+
+    .madeleine-fd-ring {
+        animation: none;
+        opacity: 1;
+    }
+}
+
+/* 设置栏里：状态行、手动添加 */
+.madeleine-fd-extra {
+    margin: 0.3em 0 0 1.9em;
+}
+
+/* 状态行和说明：观感同开关的说明小字（不复用那个类：每个开关只有一条说明） */
+.madeleine-fd-note {
+    display: block;
+    margin: 0.2em 0 0;
+    color: var(--SmartThemeBodyColor, inherit);
+    opacity: 0.75;
+    line-height: 1.5;
+}
+
+.madeleine-fd-status[hidden] {
+    display: none;
+}
+
+.madeleine-fd-manual {
+    margin-top: 0.7em;
+}
+
+.madeleine-fd-manual-title {
+    font-weight: 700;
+    color: var(--SmartThemeBodyColor, inherit);
+}
+
+.madeleine-fd-pick.menu_button {
+    width: fit-content;
+    margin: 0.5em 0 0;
+    gap: 6px;
+}
+
+.madeleine-fd-pick-icon {
+    display: inline-flex;
+}
+
+.madeleine-fd-pick.disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.madeleine-fd-manual-list {
+    margin-top: 0.4em;
+}
+
+.madeleine-fd-manual-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+}
+
+.madeleine-fd-manual-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.madeleine-fd-missing {
+    flex: 0 0 auto;
+    opacity: 0.7;
+}
+
+.madeleine-fd-remove.menu_button {
+    flex: 0 0 auto;
+    margin: 0;
+    min-height: 30px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}

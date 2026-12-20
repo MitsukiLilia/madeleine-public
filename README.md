@@ -7,9 +7,9 @@ SillyTavern（酒馆）第三方扩展。名字取自普鲁斯特的玛德琳：
 - **只读**：不改、不删、不新建聊天文件（「开新聊天」「开始第一次聊天」走酒馆原生的流程）。
 - 不发任何模型请求，不访问外网，不依赖酒馆助手（JS-Slash-Runner）。
 - 只在浏览器 `localStorage` 里记一个值：上次停在哪个页签（键名 `madeleine:tab`）。
-- 另有十六个小开关（见下面「小开关」），它们的状态存在酒馆的扩展设置里（`extension_settings.madeleine`）。
+- 另有十七个小开关（见下面「小开关」），它们的状态存在酒馆的扩展设置里（`extension_settings.madeleine`）。
 
-版本：0.10.1
+版本：0.11.0
 
 ## 安装
 
@@ -59,7 +59,7 @@ SillyTavern（酒馆）第三方扩展。名字取自普鲁斯特的玛德琳：
 
 ## 小开关
 
-酒馆 → 扩展面板里有一栏 **Madeleine**，里面十六个开关，分五组：存档保护与打开、配置与预设、输入、编辑与跳转、界面与流畅度、世界书。改了立即生效，不用刷新。它们互不相干，哪个出了问题都不影响别的。
+酒馆 → 扩展面板里有一栏 **Madeleine**，里面十七个开关，分五组：存档保护与打开、配置与预设、输入、编辑与跳转、界面与流畅度、世界书。改了立即生效，不用刷新。它们互不相干，哪个出了问题都不影响别的。
 
 ### 欢迎页按角色找聊天（默认开）
 
@@ -143,6 +143,20 @@ SillyTavern（酒馆）第三方扩展。名字取自普鲁斯特的玛德琳：
 - 切到后台期间回复被中断（流式读取出错，不是正常写完、也不是你点的停止），回到前台时输入框上方会出一条「刚才切到后台，回复可能没写完」，带［继续］和［×］。［继续］就是酒馆自带的「继续」；发新消息、换聊天、开始新的生成时它自己消失。不弹窗、不挡正文。只认流式输出；没开流式时中断了没有半截可续，也就不提示。
 - 照顾不到：其他扩展绕过酒馆的生成流程自己发的请求（官方对这种请求不发事件）。
 - 关掉开关：立刻把亮屏还给系统，提示条和所有监听都撤掉。
+
+### 收纳悬浮按钮（默认开）
+
+装了几个带悬浮球的插件，屏幕右边就挂着一串球。打开后把它们合并成一颗收纳球：点一下展开一列小圆（旁边带两三个字的小标签），再点小圆进对应的插件；哪家有新消息或提醒，收纳球上汇总显示一颗点，展开后能看到是哪一家亮的。
+
+- **自动合并的**：向页面上的公共登记处报到过的插件（写法见下面「给其他插件作者」）。目前报到的有 Mnemosyne、Orrery、Sextant（各自更新到带报到的版本后）。满 2 个才合并，只有 1 个时那一家照旧画自己的球，不多加一层。小圆顺序固定：Mnemosyne、Orrery、Sextant，其余按字母序。
+- **收纳球**：44px 圆，可以上下左右拖，位置按屏幕比例记在酒馆的扩展设置里（只在拖完时记）；窗口变大小、手机弹出键盘时只是临时挪进屏幕内，不改记住的位置。球在下半屏时小圆往上排，在上半屏时往下排；标签朝屏幕内侧。再点收纳球、点别处、或点了某个小圆之后收起。
+- **红点**：小圆上的点沿用那一家自己的颜色和亮灭规则（什么时候清掉仍由各家自己决定）；只要有一家亮，收纳球上就有一颗点。新的一家亮起时收纳球上的点会跳一下（系统开了「减弱动态效果」时不跳）。
+- **手动收起其他悬浮球**：没报到的插件的悬浮球，可以在开关下面点「点选页面上的悬浮球」，然后在页面上点那颗球把它收进来（扩展设置抽屉会自动收起，屏幕上方有一条带［取消］的提示；点到聊天区、输入框、顶栏等不是悬浮球的地方不会收）。收起后平时看不见，点开收纳球时它在**自己原来的位置**现身（外圈会闪一下），由你亲手点它；收纳球收起时它再藏回去。这类球不参与红点汇总，它自己身上的角标在现身时照常看得见。只要手动收过一颗，收纳球就一定出现。
+- 手动收起的球可以在设置里逐个「移出」；对应的插件已经卸掉、页面上找不到那颗球的记录会标「当前未显示」，同样可以移出。
+- 做法上的克制：藏球只用 `visibility: hidden`（不搬动节点、不用 `display: none`）；不替别的插件点击、不挪别人的面板；那颗球自己展开成面板（宽或高超过 200px）时不藏它。认不出稳定选择器的球会提示收不了。
+- 照顾不到：画在 iframe 里面或封闭 Shadow DOM 里面的球；同一个选择器在页面上有好几颗的球；自己反复把样式改回「可见」的球可能会闪。
+- 颜色可以用 `--madeleine-fabdock-*` 这组变量改（见「变量表」）。
+- 关掉开关：收纳球消失，各家的球立刻回到原位，手动收起的也全部还原，监听和观察器都撤掉。手动收起的记录留着，再打开时照旧。
 
 ### 预设提示词列表排在前面（默认关）
 
@@ -288,6 +302,19 @@ SillyTavern（酒馆）第三方扩展。名字取自普鲁斯特的玛德琳：
 | `--madeleine-row-muted` | 存档条次要字色（时间、楼层、默认标题） | `#6b5a4b` |
 | `--madeleine-row-border` | 存档条描边 | `#e6dac8` |
 | `--madeleine-row-accent` | 存档条强调色（改过名/分支的标题、「当前」小标） | `#9a4a2a` |
+| `--madeleine-fabdock-bg` | 收纳球底色（v0.11） | `#9a4a2a` |
+| `--madeleine-fabdock-text` | 收纳球上的图标 | `#ffffff` |
+| `--madeleine-fabdock-border` | 收纳球描边 | `#fffdf8` |
+| `--madeleine-fabdock-dot` | 收纳球上的汇总点 | `#d8433b` |
+| `--madeleine-fabdock-dot-ring` | 点外圈的细描边（收纳球和小圆上的点共用） | `#fffdf8` |
+| `--madeleine-fabdock-item-bg` | 展开的小圆底色 | `#fffdf8` |
+| `--madeleine-fabdock-item-text` | 小圆里的图标 | `#2b221c` |
+| `--madeleine-fabdock-item-border` | 小圆描边 | `#d9cbb6` |
+| `--madeleine-fabdock-label-bg` | 小圆旁的标签底色 | `#2b221c` |
+| `--madeleine-fabdock-label-text` | 标签字色 | `#fffdf8` |
+| `--madeleine-fabdock-ring` | 手动收起的球现身时闪的光圈 | `#9a4a2a` |
+| `--madeleine-fabdock-bar-bg` | 点选提示条、收起后提示条的底色 | `#2b221c` |
+| `--madeleine-fabdock-bar-text` | 提示条字色 | `#fffdf8` |
 
 角色墙的列数按 Madeleine 内容区自己的宽度（容器查询）决定，不看屏幕宽度：内容区窄于 640px（手机）时固定 3 列，更宽时按最小卡宽自动排，电脑竖屏铺满时 5～7 列。
 
@@ -390,6 +417,46 @@ SillyTavern（酒馆）第三方扩展。名字取自普鲁斯特的玛德琳：
 .madeleine-card[data-index$="3"] .madeleine-card-media { --madeleine-card-media: url('/user/images/my-theme/box-cell-2.png'); }
 .madeleine-card-name { border-radius: 0 0 6px 6px; }
 ```
+
+## 给其他插件作者：怎么让自己的悬浮球被收纳
+
+页面上有一个很小的公共登记处，谁先加载谁建，后来的直接用。把自己的入口登记进去，Madeleine 的「收纳悬浮按钮」开着时就会把它合并进收纳球，并汇总你的红点。没装 Madeleine（或开关关着、或总共不到 2 个入口）时 `active` 一直是 `false`，你的插件和现在完全一样。这几行各家自己内联，不需要引用任何文件。
+
+```js
+const hub = (globalThis.__stFabDock ??= { v: 1, entries: new Map(), active: false });
+const changed = () => document.dispatchEvent(new CustomEvent('stfabdock:change'));
+
+// 报到：自己的「显示悬浮球」设置关着时不要报到（已经报到就 delete 掉再 changed()）
+hub.entries.set('myplugin', {
+    id: 'myplugin',          // 小写英文
+    name: 'My Plugin',       // 全名
+    label: '手账',            // 两三个字，显示在小圆旁边
+    icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    dotColor: '#d9627f',     // 你的红点颜色
+    open: () => myPanel.toggle(),   // 打开（或切换）自己的面板
+    alert: false,            // 现在亮不亮
+});
+changed();
+
+// 收纳球在屏幕上时不画自己的球；它消失时画回来
+const sync = () => myFab.classList.toggle('docked', hub.active === true);
+document.addEventListener('stfabdock:active', sync);
+sync();
+
+// 红点亮灭变了：换一份条目再说一声
+function setAlert(on) {
+    hub.entries.set('myplugin', { ...hub.entries.get('myplugin'), alert: !!on });
+    changed();
+}
+```
+
+约定：
+
+- 条目增删、`alert` 变化后派发 `document` 上的 `stfabdock:change`。
+- `hub.active` 只由收纳方写。为真＝收纳球此刻在屏幕上；变化后收纳方派发 `stfabdock:active`。报到后立刻读一次 `hub.active`，并监听这个事件。
+- 藏自己的球时建议用 `visibility: hidden; pointer-events: none`（`.docked` 那个类），不要拆节点：这样位置记忆、窗口变大小时的收回逻辑都不受影响。
+- `icon` 是一段 SVG 字符串，建议用 `currentColor`、不依赖自己的样式表；Madeleine 会先用酒馆自带的 DOMPurify 过一遍再放进页面。`name`、`label` 只当纯文字用。
+- 红点什么时候清掉仍然由你自己决定，Madeleine 只照 `alert` 显示。
 
 ## 兼容性
 
