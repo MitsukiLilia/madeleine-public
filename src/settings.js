@@ -57,6 +57,10 @@ export const TEXT = {
             label: '不自动弹出手机软键盘',
             hint: '仅手机生效。进入聊天、打开「管理聊天文件」、用命令跳转楼层时不自动弹键盘，轻点输入框才弹出。',
         },
+        sendDropKeyboard: {
+            label: '发送后收起软键盘',
+            hint: '仅手机生效。点发送后自动收起键盘，轻点输入框才再弹出。',
+        },
         steadyEdit: {
             label: '编辑楼层时画面不乱跳',
             hint: '仅手机生效。编辑消息、收放键盘、保存或取消时稳住画面，不让正在改的那一楼被顶走；手动滑动时不争抢。',
@@ -127,7 +131,7 @@ export const TEXT = {
 const GROUPS = [
     { id: 'chats', keys: ['welcomeWall', 'chatGuard', 'directOpen'] },
     { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst', 'presetUpdate', 'themeScripts'] },
-    { id: 'mobile', keys: ['noAutoKeyboard', 'steadyEdit', 'steadyJump'] },
+    { id: 'mobile', keys: ['noAutoKeyboard', 'sendDropKeyboard', 'steadyEdit', 'steadyJump'] },
     { id: 'ui', keys: ['lightChat', 'keepAwake', 'fabDock'] },
     { id: 'world', keys: ['wiGlobalPicker', 'charDeleteWi', 'wiQuickOpen', 'wiReplace'] },
 ];
@@ -141,6 +145,7 @@ const DEFAULTS = {
     profileNoPreset: false,
     quietReloadToast: true,
     noAutoKeyboard: true,
+    sendDropKeyboard: true,
     steadyEdit: true,
     steadyJump: true,
     lightChat: true,

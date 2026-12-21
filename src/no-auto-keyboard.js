@@ -16,12 +16,17 @@
 //   用户再亲手按一下发送框，例外立刻结束。普通消息和别的斜杠命令不受影响。
 // 已经在输入框里打字时，后续的程序聚焦不会再产生「拿到焦点」的事件，所以不会被踢掉。
 // 点编辑楼层后聚焦编辑框不在这两个输入框之列，不拦。
+//
+// 另一个开关「发送后收起软键盘」（sendDropKeyboard，仅手机）也住在这里，用的是同一个「发完让发送框失焦」的动作：
+//   开着时，不管发的是什么，点发送（或回车发送）之后都让发送框失焦，随后 2.5 秒内不放行对它的程序聚焦；
+//   用户再亲手按一下发送框，键盘照常弹出。它不依赖上面那个开关，两个可以各开各的。
+//   只认发送这一下；重新生成、继续不在其列，仍按规则丙。
 
 const TARGET_IDS = ['send_textarea', 'select_chat_search'];
 const PRESS_MS = 1500;
 const KEY_MS = 400;
 const RETURN_MS = 1500;
-const JUMP_MS = 2500;
+const DROP_MS = 2500;
 const JUMP_RE = /^\s*\/(?:chat-jump|chat-scrollto|floor-teleport)(?:\s|$)/i;
 
 /**
@@ -40,10 +45,12 @@ export function initNoAutoKeyboard(api) {
     /** 上一个带着放行焦点的输入框，以及它失焦的时间 */
     let released = { id: '', at: 0 };
 
-    /** 刚发送了一条跳转楼层的命令：这个时间之前不放行发送框的程序聚焦 */
-    let jumpUntil = 0;
+    /** 刚发送过、这一下要收起键盘：这个时间之前不放行发送框的程序聚焦 */
+    let dropUntil = 0;
 
     const active = () => api.isOn('noAutoKeyboard') && api.isMobile();
+    /** 发送后的那一小段：发送框拿到的焦点一律收回（和 noAutoKeyboard 开没开无关） */
+    const dropping = (id) => id === 'send_textarea' && Date.now() < dropUntil;
 
     function targetId(node) {
         if (!(node instanceof Element)) return '';
@@ -54,12 +61,12 @@ export function initNoAutoKeyboard(api) {
         if (!e.isTrusted) return;
         const id = targetId(e.target);
         press = id ? { id, at: Date.now() } : { id: '', at: 0 };
-        if (id === 'send_textarea') jumpUntil = 0; // 用户又亲手按了发送框：跳转的例外结束
+        if (id === 'send_textarea') dropUntil = 0; // 用户又亲手按了发送框：发送后的那一段结束
     }
 
     function allowed(id) {
         const now = Date.now();
-        if (id === 'send_textarea' && now < jumpUntil) return false;
+        if (dropping(id)) return false;
         if (press.id === id && now - press.at <= PRESS_MS) return true;
         if (now - keyAt <= KEY_MS) return true;
         if (released.id === id && now - released.at <= RETURN_MS) return true;
@@ -70,7 +77,7 @@ export function initNoAutoKeyboard(api) {
         try {
             const id = targetId(e.target);
             if (!id) return;
-            if (!active() || allowed(id)) {
+            if (!dropping(id) && (!active() || allowed(id))) {
                 heldId = id;
                 return;
             }
@@ -79,7 +86,7 @@ export function initNoAutoKeyboard(api) {
             // 有的浏览器在同一轮里又把焦点还回来：下一帧再看一眼
             window.requestAnimationFrame(() => {
                 try {
-                    if (document.activeElement === node && heldId !== id && active() && !allowed(id)) node.blur();
+                    if (document.activeElement === node && heldId !== id && (dropping(id) || (active() && !allowed(id)))) node.blur();
                 } catch (error) {
                     console.warn(LOG, 'keyboard guard recheck failed', error);
                 }
@@ -96,18 +103,21 @@ export function initNoAutoKeyboard(api) {
         released = { id, at: Date.now() };
     }
 
-    /** 「发送」这一下：发送框里是跳转楼层的命令时，发完让它失焦 */
+    /** 「发送」这一下：开着「发送后收起软键盘」，或发送框里是跳转楼层的命令时，发完让它失焦 */
     function onSend() {
         try {
-            if (!active()) return;
+            if (!api.isMobile()) return;
             const box = document.getElementById('send_textarea');
-            if (!(box instanceof HTMLTextAreaElement) || !JUMP_RE.test(box.value)) return;
-            jumpUntil = Date.now() + JUMP_MS;
+            if (!(box instanceof HTMLTextAreaElement)) return;
+            const always = api.isOn('sendDropKeyboard');
+            const jump = api.isOn('noAutoKeyboard') && JUMP_RE.test(box.value);
+            if (!always && !jump) return;
+            dropUntil = Date.now() + DROP_MS;
             const drop = () => {
                 try {
-                    if (Date.now() < jumpUntil && document.activeElement === box) box.blur();
+                    if (Date.now() < dropUntil && document.activeElement === box) box.blur();
                 } catch (error) {
-                    console.warn(LOG, 'keyboard guard: jump blur failed', error);
+                    console.warn(LOG, 'keyboard guard: send blur failed', error);
                 }
             };
             // 等官方这一轮处理完（它要读输入框、可能把焦点还回来）再收；命令执行是异步的，稍后再看两眼
