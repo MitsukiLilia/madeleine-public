@@ -6,6 +6,10 @@
 // 拦截只在「读取既有聊天失败」时进入：新聊天（含新建的群聊、还没聊过的群）的读取是 200 加空内容，不算失败。
 // 群聊的两种失败形态：读取返回非 200，官方当成空聊天、塞进成员的开场白并立刻保存；
 // 读取抛异常，官方这次重载直接失败、内存里的聊天已被清空，之后任何一次保存都会把空聊天写盘。两种都靠拦保存挡住。
+//
+// 以上是酒馆 1.20.0 以前的做法。1.20.0 起官方自己接住了读取失败：弹「Chat could not be loaded」，确定后刷新页面，
+// 期间一律不保存。那里我们只留「悄悄重试两次」：不打标记（于是不拦保存、不出提示、不锁输入框、不拦生成），
+// 重试仍失败就把失败原样交给官方。
 
 const RETRY_DELAYS = [800, 1500]; // 最多重试 2 次；手机从后台回来时网络要一两秒才醒
 const PATH_GET = '/api/chats/get';
@@ -30,6 +34,20 @@ export function initChatGuard(api) {
     let toast = null;
     /** 输入框锁：记着锁之前的 disabled 和占位文字 */
     let lock = null;
+
+    /**
+     * 官方自己接得住读取失败吗（酒馆 ≥ 1.20.0）。版本取官方写在页面上的那一行：它在加载扩展之前就填好了。
+     * 认不出版本时当作旧版，照旧拦保存。
+     */
+    let officialGuards = null;
+    function officialHandlesFailure() {
+        if (officialGuards === null) {
+            const m = /SillyTavern (\d+)\.(\d+)\./.exec(document.getElementById('version_display')?.textContent || '');
+            if (!m) return false;
+            officialGuards = Number(m[1]) > 1 || (Number(m[1]) === 1 && Number(m[2]) >= 20);
+        }
+        return officialGuards;
+    }
 
     const originalFetch = window.fetch;
     const pass = (args) => Reflect.apply(originalFetch, window, args);
@@ -282,6 +300,7 @@ export function initChatGuard(api) {
         const key = keyFromBody(init.body, group);
         if (!key) return pass(args);
         const aborted = () => Boolean(init.signal?.aborted);
+        const retryOnly = officialHandlesFailure();
         let failure = null;
         for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
             if (attempt > 0) {
@@ -300,10 +319,10 @@ export function initChatGuard(api) {
                 if (aborted()) break; // 调用方自己中止的：不重试
             }
             // 从第一次失败起就先打临时标记，重试等待期间进来的保存也拦
-            if (enabled && !marks.has(key)) marks.set(key, RETRYING);
+            if (enabled && !retryOnly && !marks.has(key)) marks.set(key, RETRYING);
         }
-        if (aborted() || !enabled) {
-            // 调用方中止的请求不算「读取失败」；中途开关被关掉也不留标记
+        if (aborted() || !enabled || retryOnly) {
+            // 调用方中止的请求不算「读取失败」；中途开关被关掉、或官方自己接得住时，也不留标记
             if (marks.get(key) === RETRYING) marks.delete(key);
         } else {
             marks.set(key, BLOCKED);

@@ -2,6 +2,7 @@
 // 各项功能各自 try/catch，互不依赖；任何一项出错只 console.warn，不影响别的，也不影响「按角色找聊天」。
 
 import { initProfilePreset } from './profile-preset.js';
+import { initPresetKeepApi } from './preset-keep-api.js';
 import { initReloadToast } from './reload-toast.js';
 import { initChatGuard } from './chat-guard.js';
 import { initDirectOpen } from './direct-open.js';
@@ -41,13 +42,17 @@ export const TEXT = {
             label: '切换连接配置时不换预设',
             hint: '换连接配置时只切接口和模型，保留当前预设；新建或更新配置时也不绑定预设。其他扩展借用连接配置发请求时，也不再带上那份预设的温度等参数。',
         },
+        presetKeepApi: {
+            label: '切换预设时不换 API',
+            hint: '换对话补全预设时只换提示词和参数，保留当前的接口、模型和接口地址（替你把预设面板上的链条图标保持在断开状态）。「提示词后处理」也算连接设置，开着时预设带不动它。',
+        },
         quietReloadToast: {
             label: '预设未变时不弹重载提示',
             hint: '只在预设真的换了时才弹「重新加载聊天以使正则生效」，避免切配置时误触刷新。',
         },
         chatGuard: {
             label: '防止聊天被开场白覆盖',
-            hint: '网络波动导致读取聊天失败时自动重试；仍失败则暂停保存，防止单人或群聊的原记录被覆盖。',
+            hint: '网络波动导致读取聊天失败时自动重试；仍失败则暂停保存，防止单人或群聊的原记录被覆盖（酒馆 1.20 起由酒馆自己拦，这里只负责重试）。',
         },
         directOpen: {
             label: '直接打开点选的聊天存档',
@@ -118,6 +123,9 @@ export const TEXT = {
     profileStripped: (n) => `已解绑 ${n} 份连接配置里的预设（关闭此开关可恢复）`,
     profileNothingToStrip: '已开启：今后切换或保存连接配置不会改动当前预设',
     profileRestored: (n) => `已恢复 ${n} 份连接配置的预设`,
+    keepApiOn: '已开启：今后切换预设不会改动当前的接口和模型',
+    keepApiOff: (linked) => (linked ? '已恢复：切换预设时会一并换上预设里存的接口和模型' : '已关闭；链条图标在开启前就是断开的，保持不变'),
+    keepApiYield: '你点亮了链条图标，「切换预设时不换 API」已自动关闭',
     guardTitle: '原聊天记录安全，没有被覆盖',
     guardBody: '刚才没能读出历史消息，屏幕上暂时看不到之前的楼层。你原本的聊天完好无损。恢复之前已暂停这份聊天的保存，请先不要继续发消息。',
     guardRetry: '重新读取聊天',
@@ -130,7 +138,7 @@ export const TEXT = {
 /** 设置栏的五组，单层全部展开；每组上面一行小标题 */
 const GROUPS = [
     { id: 'chats', keys: ['welcomeWall', 'chatGuard', 'directOpen'] },
-    { id: 'presets', keys: ['profileNoPreset', 'quietReloadToast', 'promptsFirst', 'presetUpdate', 'themeScripts'] },
+    { id: 'presets', keys: ['profileNoPreset', 'presetKeepApi', 'quietReloadToast', 'promptsFirst', 'presetUpdate', 'themeScripts'] },
     { id: 'mobile', keys: ['noAutoKeyboard', 'sendDropKeyboard', 'steadyEdit', 'steadyJump'] },
     { id: 'ui', keys: ['lightChat', 'keepAwake', 'fabDock'] },
     { id: 'world', keys: ['wiGlobalPicker', 'charDeleteWi', 'wiQuickOpen', 'wiReplace'] },
@@ -143,6 +151,7 @@ const DEFAULTS = {
     chatGuard: true,
     directOpen: true,
     profileNoPreset: false,
+    presetKeepApi: false,
     quietReloadToast: true,
     noAutoKeyboard: true,
     sendDropKeyboard: true,
@@ -209,6 +218,13 @@ const api = {
     settings: getSettings,
     save: saveSettings,
     isOn: (key) => getSettings()[key] === true,
+    /** 功能自己把自己的开关拨回关：改设置、保存、设置栏上的勾跟着掉；不触发「被用户拨动」的回调 */
+    turnOff(key) {
+        getSettings()[key] = false;
+        saveSettings();
+        const input = document.getElementById(`madeleine_setting_${key}`);
+        if (input instanceof HTMLInputElement) input.checked = false;
+    },
 };
 
 function el(tag, className, text) {
@@ -292,6 +308,7 @@ export function initExtras(external = {}) {
     }
     const features = [
         ['profileNoPreset', initProfilePreset],
+        ['presetKeepApi', initPresetKeepApi],
         ['quietReloadToast', initReloadToast],
         ['chatGuard', initChatGuard],
         ['directOpen', initDirectOpen],

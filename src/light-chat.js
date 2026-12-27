@@ -11,14 +11,21 @@
 //      楼层进入缓冲区醒来时照常量真实高度、照常补位，下次休息时写入新的高度。
 //      代价是没滑到过的区域总高度不准（滚动条长度会随着滑动慢慢修正）。
 //
+// 还替官方收一下楼层的「…」菜单：官方点别处收起时要对全部楼层问一遍「藏着没有」，而每问一楼休息中的楼，
+// 浏览器就得当场把那一楼补算一次，楼多时整页冻住好几秒。所以运行期间抢先把开着的菜单收掉，
+// 动画和收完的样子照官方，只碰菜单所在的那一楼；官方随后查不到开着的菜单，自己就返回了。
+//
 // 不替换、不包裹任何官方函数；只观察 #chat 的直接子节点增删，不观察子树。
-// 关掉开关时：断开所有观察器和监听，摘掉全部类名和自定义属性。
+// 关掉开关时：断开所有观察器和监听（包括上面收菜单的那段），摘掉全部类名和自定义属性。
 
 const REST_CLASS = 'madeleine-rest';
 const HEIGHT_VAR = '--madeleine-rest-h';
 const KEEP_TAIL = 3;            // 最后这么多楼永不休息（含正在流式生成的那一楼）
 const REST_BUDGET_MS = 4;       // 一批「进入休息」里量高度最多花这么久
 const REST_BATCH_MAX = 40;
+const REST_BACKLOG = 120;       // 一次积压超过这么多楼（跳转把整份聊天都加载进来），改成「先分段量完，最后一次写入」
+const REST_SLICE_MS = 12;       // 那时每一段量多久；只量不写不会引出重绘，手指点下去随时插得进来
+const REST_STILL_MS = 100;      // 隔这么久滚动位置没变，才算停下、可以写
 const SHIFT_MIN = 0.5;          // 位置差不到半像素不补
 
 /** 给测试看的计数（只增不减，关掉开关不清零） */
@@ -29,8 +36,14 @@ export const lightChatStats = { io: 0, rests: 0, wakes: 0, shifts: 0, mutations:
  * @returns {(on: boolean) => void}
  */
 export function initLightChat(api) {
-    const { LOG } = api;
+    const { LOG, ctx } = api;
     const stats = lightChatStats;
+
+    /** 官方 script.js 的导出：收菜单的动画时长和缓动要和它一致（开了「减少动态效果」时它会变成 0） */
+    let core = null;
+    import(new URL('../../../../../script.js', import.meta.url).href)
+        .then((ns) => { core = ns; })
+        .catch(error => console.warn(LOG, 'light chat: script.js unavailable', error));
 
     /** 运行中的一套东西；关着时是 null */
     let run = null;
@@ -286,26 +299,44 @@ export function initLightChat(api) {
         r.restTimer = idle(guard('rest', processRest), 300);
     }
 
+    /**
+     * 一批：先量（谁能休息、现在多高），再写。每次写入都会引出一次整页重绘，楼多时一次就要几百毫秒，
+     * 所以积压很多时不能一小批一小批地写：先把量到的攒在 r.measured 里，分很多段量完，最后一次写完。
+     * 写之前先看聊天区停没停：跳转的平滑滚动正在走的时候写，会把它拖慢几百毫秒。
+     */
     function processRest() {
         const r = run;
         if (!r) return;
         r.restTimer = 0;
         const started = now();
         const tail = tailOf(r.chat);
-        const batch = [];
-        // 先读：谁能休息、现在多高
+        if (!r.measured && r.pending.size > REST_BACKLOG) r.measured = new Map();
+        const saving = r.measured !== null;
+        let batch = r.measured || new Map();
+        const canRest = (el, state) => state && state.near === false && !r.resting.has(el) && el.parentElement === r.chat && !exempt(el, state, tail);
+        // 先读
         for (const el of r.pending) {
             r.pending.delete(el);
-            const state = r.floors.get(el);
-            if (!state || state.near !== false || r.resting.has(el) || el.parentElement !== r.chat) continue;
-            if (exempt(el, state, tail)) continue;
+            if (!canRest(el, r.floors.get(el))) continue;
             const h = contentHeight(el);
             if (!h) continue;
-            batch.push([el, state, h]);
-            if (batch.length >= REST_BATCH_MAX || now() - started > REST_BUDGET_MS) break;
+            batch.set(el, h);
+            if (saving ? now() - started > REST_SLICE_MS : batch.size >= REST_BATCH_MAX || now() - started > REST_BUDGET_MS) break;
+        }
+        if (saving && r.pending.size) { scheduleRest(); return; }
+        if (saving) {
+            const top = r.chat.scrollTop;
+            if (top !== r.measuredTop) { // 和上次看的时候不一样：还在滚，过一会儿再看
+                r.measuredTop = top;
+                r.restTimer = window.setTimeout(guard('rest', processRest), REST_STILL_MS);
+                return;
+            }
+            batch = new Map([...batch].filter(([el]) => canRest(el, r.floors.get(el)))); // 攒着的这段时间里可能滑到了附近、被选中、被删掉
+            r.measured = null;
+            r.measuredTop = null;
         }
         // 再写
-        for (const [el, state, h] of batch) {
+        for (const [el, h] of batch) {
             el.style.setProperty(HEIGHT_VAR, `${h}px`);
             el.classList.add(REST_CLASS);
             r.resting.add(el);
@@ -319,7 +350,7 @@ export function initLightChat(api) {
         const r = run;
         if (!r) return;
         for (const [el, state] of r.floors) {
-            if (state.near === false && !r.resting.has(el)) r.pending.add(el);
+            if (state.near === false && !r.resting.has(el) && !r.measured?.has(el)) r.pending.add(el);
         }
         if (r.pending.size) scheduleRest();
     }
@@ -333,6 +364,38 @@ export function initLightChat(api) {
             if (el.classList.contains('selected') || el.getAttribute('mesid') === '0') list.push(el);
         }
         if (list.length) wake(list);
+    }
+
+    // ---------- 收起「…」菜单 ----------
+
+    /**
+     * 点在菜单外面时，抢在官方前面收起开着的「…」菜单。步骤、动画和收完的内联样式照官方 script.js 里
+     * $(document).on('click') 那一段，只是「…」按钮只在同一楼里找，不去问全部楼层。不拦事件，别的监听照常收到。
+     */
+    function closeMenus(event) {
+        if (ctx().powerUserSettings?.expand_message_actions) return;
+        if (event.target instanceof Element && event.target.closest('.extraMesButtons, .extraMesButtonsHint')) return;
+        const open = document.querySelectorAll('.extraMesButtons.visible');
+        if (!open.length) return;
+        const $buttons = $(open);
+        const $hints = $buttons.siblings('.extraMesButtonsHint').filter(':hidden');
+        const duration = core?.animation_duration ?? 125;
+        const easing = core?.animation_easing ?? 'ease-in-out';
+        $buttons.removeClass('visible');
+        $buttons.transition({
+            opacity: 0,
+            duration,
+            easing,
+            complete() {
+                $buttons.hide();
+                $hints.show().transition({
+                    opacity: 0.3,
+                    duration,
+                    easing,
+                    complete() { $hints.css('opacity', ''); },
+                });
+            },
+        });
     }
 
     // ---------- 观察 ----------
@@ -429,6 +492,8 @@ export function initLightChat(api) {
             margin: 0,
             epoch: 0,
             restTimer: 0,
+            measured: null,     // 积压很多时攒着的「楼 → 高度」；平时是 null
+            measuredTop: null,
             carry: 0,
             owed: null,
             verifier: null,
@@ -454,6 +519,7 @@ export function initLightChat(api) {
 
         // 豁免条件可能变了：删除模式的选中、播放开始或结束
         chat.addEventListener('click', guard('click', () => { wakeExempt(); sweep(); }), opt);
+        document.addEventListener('click', guard('close menus', closeMenus), opt);
         chat.addEventListener('play', guard('play', (e) => {
             const el = e.target instanceof Element ? e.target.closest('.mes') : null;
             if (el && r.resting.has(el)) wake([el]);
