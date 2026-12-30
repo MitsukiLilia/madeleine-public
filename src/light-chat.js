@@ -15,8 +15,13 @@
 // 浏览器就得当场把那一楼补算一次，楼多时整页冻住好几秒。所以运行期间抢先把开着的菜单收掉，
 // 动画和收完的样子照官方，只碰菜单所在的那一楼；官方随后查不到开着的菜单，自己就返回了。
 //
-// 不替换、不包裹任何官方函数；只观察 #chat 的直接子节点增删，不观察子树。
-// 关掉开关时：断开所有观察器和监听（包括上面收菜单的那段），摘掉全部类名和自定义属性。
+// 电脑上的 Ctrl+Enter 是同一类毛病：官方先对全部楼层问两遍「看得见吗」（找有没有正在编辑的楼），
+// 1500 楼要冻十几秒。这里在按下 Ctrl+Enter 的那一下里，让休息中的楼直接回答「看不见」、不去量：
+// 休息中的楼离屏幕很远、里面也没有打开的编辑框（正在编辑的楼永不休息），答案本来就是这个。
+// 做法是给 jQuery 的 :visible 判断包一层，只在那一下按键的处理过程中生效，其余时候原样转交。
+//
+// 除了上面 :visible 那一层，不替换、不包裹任何官方函数；只观察 #chat 的直接子节点增删，不观察子树。
+// 关掉开关时：断开所有观察器和监听（包括上面收菜单和按键的两段），摘掉全部类名和自定义属性。
 
 const REST_CLASS = 'madeleine-rest';
 const HEIGHT_VAR = '--madeleine-rest-h';
@@ -366,6 +371,35 @@ export function initLightChat(api) {
         if (list.length) wake(list);
     }
 
+    // ---------- Ctrl+Enter ----------
+
+    /** 正处在一次 Ctrl+Enter 按键的派发过程中 */
+    let hot = false;
+    const EDITING = '.edit_textarea, .reasoning_edit_textarea';
+
+    // 包一层 jQuery 的 :visible（:hidden 是它的反面，跟着走）。jQuery 会把编译过的选择器连同当时的判断函数一起记住，
+    // 所以这一层在启动时就包好、一直留着；开关关着或不在那一下按键里时，原样转交给原来的函数。
+    const pseudos = globalThis.jQuery?.expr?.pseudos;
+    if (pseudos && typeof pseudos.visible === 'function' && !pseudos.visible.madeleine) {
+        const original = pseudos.visible;
+        const wrapped = function (elem) {
+            if (hot && run && elem instanceof Element) {
+                const floor = elem.closest(`.${REST_CLASS}`);
+                if (floor && !floor.querySelector(EDITING)) return false;
+            }
+            return original.call(this, elem);
+        };
+        wrapped.madeleine = true;
+        pseudos.visible = wrapped;
+    }
+
+    function onHotKey(event) {
+        if (!(event.ctrlKey && event.key === 'Enter')) return;
+        hot = true;
+        setTimeout(() => { hot = false; }, 0);   // 保底：事件被别处拦下、到不了下面那个监听时
+    }
+    const coolDown = () => { hot = false; };
+
     // ---------- 收起「…」菜单 ----------
 
     /**
@@ -520,6 +554,9 @@ export function initLightChat(api) {
         // 豁免条件可能变了：删除模式的选中、播放开始或结束
         chat.addEventListener('click', guard('click', () => { wakeExempt(); sweep(); }), opt);
         document.addEventListener('click', guard('close menus', closeMenus), opt);
+        // 官方的快捷键监听挂在 document 上：窗口的捕获阶段在它之前，窗口的冒泡阶段在它之后
+        window.addEventListener('keydown', guard('hot key', onHotKey), opt);
+        window.addEventListener('keydown', coolDown, { passive: true, signal: abort.signal });
         chat.addEventListener('play', guard('play', (e) => {
             const el = e.target instanceof Element ? e.target.closest('.mes') : null;
             if (el && r.resting.has(el)) wake([el]);
@@ -563,6 +600,7 @@ export function initLightChat(api) {
             settle(snap);
         } finally {
             run = null;
+            hot = false;
         }
     }
 

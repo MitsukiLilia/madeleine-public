@@ -1315,7 +1315,7 @@ async function init() {
     // 扩展可能在 APP_READY 之后才加载完：此刻已经在欢迎页就直接挂
     const id = ctx().getCurrentChatId();
     if (id === undefined || id === null) startObserver();
-    console.log(LOG, 'v0.14.0 loaded');
+    console.log(LOG, 'v0.14.1 loaded');
 }
 
 void init();
