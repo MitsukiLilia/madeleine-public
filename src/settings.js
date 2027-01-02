@@ -19,6 +19,7 @@ import { initCharDeleteWi } from './char-delete-wi.js';
 import { initPresetUpdate } from './preset-update.js';
 import { initFabDock } from './fab-dock.js';
 import { initThemeScripts } from './theme-scripts.js';
+import { initScriptUpdate } from './script-update.js';
 
 const LOG = '[Madeleine]';
 const KEY = 'madeleine';
@@ -86,6 +87,10 @@ export const TEXT = {
             label: '美化绑定配套脚本',
             hint: '在「用户设置 → 界面主题」下方为当前美化绑定酒馆助手脚本：切到该美化时自动开启，切走自动关闭，删除美化时询问是否一并清理。（关闭此开关后停止自动切换，已有脚本保持当时状态。）',
         },
+        scriptUpdate: {
+            label: '更新脚本时保留数据',
+            hint: '在酒馆助手「全局脚本」「角色脚本」每条脚本的删除按钮前加「导入新版本」：选新版本文件，新版放在旧版正下方，带上旧版存在脚本里的数据和开关状态，完成后可选择删除旧版。需配合酒馆助手。',
+        },
         promptsFirst: {
             label: '预设提示词列表排在前面',
             hint: '对话补全预设面板里，把提示词列表提到前面；采样参数、偏置预设等其余设置收进列表上方的折叠条，点开再看。',
@@ -138,7 +143,7 @@ export const TEXT = {
 /** 设置栏的五组，单层全部展开；每组上面一行小标题 */
 const GROUPS = [
     { id: 'chats', keys: ['welcomeWall', 'chatGuard', 'directOpen'] },
-    { id: 'presets', keys: ['profileNoPreset', 'presetKeepApi', 'quietReloadToast', 'promptsFirst', 'presetUpdate', 'themeScripts'] },
+    { id: 'presets', keys: ['profileNoPreset', 'presetKeepApi', 'quietReloadToast', 'promptsFirst', 'presetUpdate', 'themeScripts', 'scriptUpdate'] },
     { id: 'mobile', keys: ['noAutoKeyboard', 'sendDropKeyboard', 'steadyEdit', 'steadyJump'] },
     { id: 'ui', keys: ['lightChat', 'keepAwake', 'fabDock'] },
     { id: 'world', keys: ['wiGlobalPicker', 'charDeleteWi', 'wiQuickOpen', 'wiReplace'] },
@@ -161,6 +166,7 @@ const DEFAULTS = {
     promptsFirst: false,
     presetUpdate: true,
     themeScripts: true,
+    scriptUpdate: true,
     wiGlobalPicker: true,
     keepAwake: true,
     fabDock: true,
@@ -325,6 +331,7 @@ export function initExtras(external = {}) {
         ['presetUpdate', initPresetUpdate],
         ['fabDock', initFabDock],
         ['themeScripts', initThemeScripts],
+        ['scriptUpdate', initScriptUpdate],
     ];
     for (const [key, init] of features) {
         try {
